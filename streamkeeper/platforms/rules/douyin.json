@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "platform": "douyin",
+  "name": "抖音",
+  "version": "2026.12.16.1",
+  "updated_at": "2026-12-16T06:00:00+08:00",
+  "notes": "游客态 web 规则；a_bogus 为纯算签名，游客 ttwid 动态注册。字段与错误码变化时优先更新本文件。",
+  "enabled": true,
+  "capabilities": {
+    "work": true,
+    "work_types": [
+      "video",
+      "image"
+    ],
+    "comments": true,
+    "comment_replies": true,
+    "comment_media": true,
+    "comment_stickers": true,
+    "user_works": true,
+    "live": true,
+    "live_multi_quality": true,
+    "danmaku": true,
+    "danmaku_guest": true,
+    "subscription": true
+  },
+  "hosts": [
+    "douyin.com",
+    "iesdouyin.com",
+    "amemv.com",
+    "douyinvod.com",
+    "douyinpic.com",
+    "douyincdn.com"
+  ],
+  "endpoints": {
+    "ttwid_register": "https://ttwid.bytedance.com/ttwid/union/register/",
+    "work_detail": "https://www.douyin.com/aweme/v1/web/aweme/detail/",
+    "comment_list": "https://www.douyin.com/aweme/v1/web/comment/list/",
+    "comment_replies": "https://www.douyin.com/aweme/v1/web/comment/list/reply/",
+    "user_posts": "https://www.douyin.com/aweme/v1/web/aweme/post/",
+    "user_profile": "https://www.douyin.com/aweme/v1/web/user/profile/other/",
+    "live_enter": "https://live.douyin.com/webcast/room/web/enter/",
+    "live_feed": "https://live.douyin.com/webcast/feed/",
+    "live_im_fetch": "https://live.douyin.com/webcast/im/fetch/",
+    "play_redirect": "https://www.iesdouyin.com/aweme/v1/play/"
+  },
+  "limits": {
+    "comment_page_size": 20,
+    "reply_page_size": 20,
+    "posts_page_size": 18,
+    "max_comments": 2000,
+    "max_replies_per_comment": 500,
+    "max_concurrent_requests": 2,
+    "request_interval_ms": 420,
+    "request_jitter_ms": 280,
+    "live_poll_interval_s": 1.4,
+    "live_offline_grace_s": 25
+  },
+  "error_codes": {
+    "risk_control": [
+      2483,
+      2046,
+      2154,
+      8
+    ],
+    "rate_limited": [
+      429,
+      2154
+    ],
+    "not_found": [
+      5,
+      4001038
+    ],
+    "need_captcha": [
+      2046
+    ]
+  },
+  "qualities": {
+    "default": "best",
+    "work_order": [
+      "origin",
+      "1080p",
+      "720p",
+      "540p",
+      "480p",
+      "360p"
+    ],
+    "live_labels": {
+      "FULL_HD1": "超清",
+      "HD1": "高清",
+      "SD1": "标清",
+      "SD2": "流畅"
+    },
+    "live_order": [
+      "FULL_HD1",
+      "HD1",
+      "SD1",
+      "SD2"
+    ]
+  },
+  "selectors": {
+    "live_enter_rooms": "data.data",
+    "live_enter_streams": "data.web_stream_url",
+    "play_ratio_map": {
+      "origin": "1080p",
+      "1080p": "1080p",
+      "720p": "720p",
+      "540p": "540p",
+      "480p": "480p",
+      "360p": "360p"
+    }
+  },
+  "danmaku_categories": [
+    "chat",
+    "gift",
+    "like",
+    "enter",
+    "social",
+    "stats",
+    "notice",
+    "control",
+    "viewers"
+  ],
+  "signed_query_profile": {
+    "aid": "6383",
+    "device_platform": "webapp",
+    "channel": "channel_pc_web"
+  },
+  "cache_ttl_s": {
+    "work": 600,
+    "user": 300,
+    "live": 12,
+    "short_url": 1800
+  }
+}

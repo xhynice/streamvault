@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "platform": "kuaishou",
+  "name": "快手",
+  "version": "2026.12.16.3",
+  "updated_at": "2026-12-16T18:00:00+08:00",
+  "notes": "实测：c.kuaishou.com 作品/评论 SSR(window.INIT_STATE) 与 H5 评论 POST 游客可用；桌面直播 live.kuaishou.com/u/{eid} 的 window.__INITIAL_STATE__ 提供 playList[0] 多码率 FLV 与 HLS；用户主页需 App 分享签名 query（shareToken 等）可读首屏 15 条作品；直播弹幕走移动端分享页 → /rest/k/live/byUser 游客 token → livejs-ws.kuaishou.cn WebSocket，协议字段按线上 Web schema 解码。",
+  "enabled": true,
+  "capabilities": {
+    "work": true,
+    "work_types": [
+      "video",
+      "atlas"
+    ],
+    "comments": true,
+    "comment_replies": true,
+    "comment_media": true,
+    "comment_stickers": false,
+    "user_works": true,
+    "live": true,
+    "live_multi_quality": true,
+    "danmaku": true,
+    "danmaku_guest": true,
+    "subscription": true
+  },
+  "hosts": [
+    "kuaishou.com",
+    "gifshow.com",
+    "chenzhongtech.com",
+    "kwaicdn.com",
+    "yximgs.com",
+    "kwimgs.com",
+    "ksapisrv.com"
+  ],
+  "endpoints": {
+    "share_page": "https://c.kuaishou.com/fw/photo/{id}",
+    "comment_list": "https://c.kuaishou.com/rest/wd/photo/comment/list",
+    "live_home": "https://live.kuaishou.com/",
+    "live_room": "https://live.kuaishou.com/u/{eid}",
+    "live_detail": "https://live.kuaishou.com/live_api/liveroom/livedetail",
+    "live_websocket_info": "https://live.kuaishou.com/live_api/liveroom/websocketinfo",
+    "live_gift_list": "https://live.kuaishou.com/live_api/emoji/gift-list",
+    "live_by_user": "https://v.m.chenzhongtech.com/rest/k/live/byUser?kpn=KUAISHOU&kpf=OUTSIDE_IOS_H5&captchaToken=",
+    "live_ws_fallback": "wss://livejs-ws.kuaishou.cn/group4"
+  },
+  "limits": {
+    "comment_page_size": 20,
+    "max_comments": 2000,
+    "max_replies_per_comment": 500,
+    "max_concurrent_requests": 2,
+    "request_interval_ms": 700,
+    "request_jitter_ms": 350,
+    "live_poll_interval_s": 1.5,
+    "live_offline_grace_s": 40,
+    "danmaku_read_window_s": 0.9
+  },
+  "error_codes": {
+    "risk_control": [
+      400002,
+      2,
+      350014
+    ],
+    "rate_limited": [
+      429
+    ],
+    "not_found": [
+      404,
+      22
+    ],
+    "offline": [
+      671
+    ]
+  },
+  "qualities": {
+    "default": "best",
+    "live_order": [
+      "BLUE_RAY",
+      "SUPER",
+      "HIGH",
+      "STANDARD",
+      "LOW",
+      "AUTO"
+    ],
+    "live_labels": {
+      "BLUE_RAY": "蓝光",
+      "HIGH": "高清",
+      "STANDARD": "标清",
+      "LOW": "流畅",
+      "SUPER": "超清",
+      "AUTO": "自适应 HLS",
+      "HD1": "高清",
+      "HD2": "超清"
+    }
+  },
+  "selectors": {
+    "state_markers": [
+      "window.INIT_STATE",
+      "window.__INITIAL_STATE__"
+    ],
+    "photo_keys": [
+      "photoId",
+      "mainMvUrls"
+    ],
+    "comment_guest_did_prefix": "web_",
+    "live_home_state": "home.homeLiveStream",
+    "live_room_stream_path": "liveroom.playList",
+    "live_stream_id": "liveStream.id",
+    "live_play_urls": "liveStream.playUrls",
+    "live_hls": "liveStream.hlsPlayUrl",
+    "live_multi_repr": "playUrls.h264.adaptationSet.representation"
+  },
+  "danmaku_categories": [
+    "chat",
+    "gift",
+    "like",
+    "viewers",
+    "stats",
+    "notice",
+    "social",
+    "system",
+    "other"
+  ],
+  "cache_ttl_s": {
+    "work": 600,
+    "user": 300,
+    "live": 12,
+    "short_url": 1800
+  }
+}

@@ -1,0 +1,37 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "streamkeeper"
+version = "1.0.0"
+description = "流藏 StreamVault — 面向抖音 / 快手的模块化游客态采集、直播录制、弹幕归档与订阅监测平台"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "aiosqlite>=0.20",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "websockets>=13.0",
+  "python-multipart>=0.0.9",
+  "huggingface_hub>=0.30",
+  "playwright>=1.48",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+streamkeeper = "streamkeeper.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["streamkeeper"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
