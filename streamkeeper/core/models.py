@@ -37,6 +37,16 @@ def safe_filename(value: str, *, fallback: str = "untitled", max_len: int = 64) 
     return "".join(list(text)[:max_len]).strip() or fallback
 
 
+def author_dir_name(*, author_id: str = "", author_name: str = "", author_unique_id: str = "") -> str:
+    """按作者归档目录名：优先「作者昵称_稳定ID」，同名作者不冲突，无昵称时退化到稳定 ID。"""
+    name = safe_filename(author_name, fallback="", max_len=40) if str(author_name or "").strip() else ""
+    stable_raw = str(author_id or author_unique_id or "").strip()
+    stable = safe_filename(stable_raw, fallback="", max_len=32) if stable_raw else ""
+    if name and stable:
+        return name if stable.lower() in name.lower() else f"{name}_{stable}"
+    return name or stable or "unknown_author"
+
+
 def to_int(value: Any, default: int = 0) -> int:
     try:
         if value is None or value == "":

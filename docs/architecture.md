@@ -112,8 +112,8 @@
 
 - 作品媒体：`data/media/{platform}/{作者昵称}_{作者稳定ID}/{文案摘要}_{work_id}/`，内含视频、`images/`、`cover.jpg`、`comments/` 等；文案摘要清理非法字符并截断至 40 字，空文案使用 `无标题`，末尾保留稳定 `work_id` 防止同名/同文案冲突；无稳定 ID 时退化为作者昵称，无作者信息时使用 `unknown_author`。
 - 作品元数据：`data/metadata/{platform}/{作者昵称}_{作者稳定ID}/{文案摘要}_{work_id}.json`，目录与文件主名和媒体目录完全同构。
-- 直播录制：`data/recordings/{platform}/{room_key}/{会话目录}/seg_*.ts`；`room_key` 是主播稳定标识，昵称保存在 `live_sessions.anchor_name`。
-- 兼容策略：`works.local_dir` 已存在时优先沿用，旧版 `media/{platform}/{work_id}/` 与 `metadata/{platform}/{work_id}.json` 不受影响；新作品采用平台/作者/作品分层目录。
+- 直播录制：`data/recordings/{platform}/{作者昵称}_{作者稳定ID}/{room_key}/{会话目录}/seg_*.ts`；首次拿到房间真实资料后创建会话目录并写入 `live_sessions.record_dir`，`anchor_id` 优先、缺失时退化到 `room_id`/`room_key`，无昵称时回退昵称到 `anchor_name`/`title`/`room_key`。同一直播间多次开播共享作者下的 `room_key` 目录、按会话时间子目录区分；历史含文件旧目录保持原样兼容，空旧目录自动迁移。
+- 兼容策略：`works.local_dir` 已存在时优先沿用，旧版 `media/{platform}/{work_id}/` 与 `metadata/{platform}/{work_id}.json` 不受影响；新作品采用平台/作者/作品分层目录；`live_sessions.record_dir` 已存在旧版平铺录制目录且含录像文件时同样沿用。
 
 | 表 | 作用与关键约束 |
 | --- | --- |

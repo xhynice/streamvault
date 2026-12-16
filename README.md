@@ -67,7 +67,7 @@ cp .env.example .env      # 按需修改数据目录、端口、HF Bucket 等
 python -m streamkeeper    # 或安装为包后执行 streamkeeper
 ```
 
-打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/文案摘要_作品ID` 归档，例如 `media/kuaishou/舒克收藏家_4759727276/抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克收藏家_4759727276/同目录名.json`；文案摘要最长 40 字、非法字符转空格、空文案回退 `无标题`，末尾始终保留作品 ID 防冲突；直播录制按 `recordings/平台/主播room_key/会话目录/seg_*.ts` 保存。旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，不会破坏已有文件。
+打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/文案摘要_作品ID` 归档，例如 `media/kuaishou/舒克收藏家_4759727276/抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克收藏家_4759727276/同目录名.json`；文案摘要最长 40 字、非法字符转空格、空文案回退 `无标题`，末尾始终保留作品 ID 防冲突；直播录制按 `recordings/平台/作者昵称_稳定ID/直播间room_key/会话目录/seg_*.ts` 保存（例如 `recordings/douyin/农村人_7609539882386261041/262145228438/20261216_083807_87999/seg_*.ts`），同一主播的会话归在同一作者目录下、以房间稳定标识和会话时间分组；旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，历史旧版目录中已存在的录像继续沿用数据库里的 `record_dir`，不会移动或破坏已有文件。
 
 常用环境变量（均为 `STREAMKEEPER_` 前缀，完整见 `.env.example`）：
 
@@ -84,7 +84,7 @@ python -m streamkeeper    # 或安装为包后执行 streamkeeper
 
 ```bash
 pip install pytest pytest-asyncio
-python -m pytest -q                 # 37 个单元/集成测试
+python -m pytest -q                 # 40 个单元/集成测试
 python scripts/check_env.py         # 检查 Python、ffmpeg、Chromium、目录与端口
 python scripts/smoke_api.py --base http://127.0.0.1:8000 --password streamvault
 ```
@@ -185,7 +185,8 @@ STREAMKEEPER_HF_PUBLIC_BASE_URL=        # 可选：自定义公共访问前缀
 - **本轮订阅调度实测**：accounts/work/live 三类订阅首次基线（账号 15 作品；作品 6 条一级评论；抖音直播 `262145228438` 检测开播 `live_started`）；模拟新增作品后检查产生 `work:` 事件并创建 `collect` 子任务 #9；模拟新增一级评论后产生 `comment:` 事件并保存 1 条；直播重复检查不重复产生事件；把 `last_checked_at` 改旧后调度器自动创建 `subscription_run`（`trigger=schedule`）任务；离线房间旧游标 `live=true` 检查产生 `live_stopped` 事件。
 - **本轮真实直播与弹幕**：抖音房间 `262145228438` 分别以 `SD1`（18 秒 4 段约 2.32MB，17 条弹幕）与 `FULL_HD1`（约 10 秒 2 段 7.64MB，16 条弹幕）录制成功，弹幕分类含 `chat/notice/stats`；快手在播房间 `3xzbrf7vijigxuk`（`STANDARD`，16 秒 3 段约 2.15MB，大小分段正常）录制不受游客弹幕 `result=2` 频控影响。
 - **本轮大体量/断点/稳定性压测**：合成 500 根评论 × 12 条回复 = 6,500 条，含回复并发 6、表情/贴纸/图片入队，1.59 秒完成且 DB 计数一致；模拟回复中断后恢复不重复拉取页、不跳过根评论页，根评论 15 × (1+30)=465 条完整入库；账号批量 500 作品（并发 6）1.56 秒完成、0 失败、无残留断点。压测暴露并修复了 4 个边界 bug：回复判定完成条件未停止循环导致重复计数、最大评论数截断时最后一页未保留重拉游标、回复游标检查点滞后一页、评论长任务缺少周期心跳；同时抑制 httpx/httpcore 签名 URL 的 INFO 日志噪声，补充前端评论“部分完成/失败”状态徽章与说明。
-- **自动化测试**：`python -m pytest -q` → `37 passed`（新增评论 total 含回复与 DB 唯一计数、回复短缺终态、回复上限截断、页截断调大上限续采、回复中途取消续采不漏根评论页、空评论等回归测试；`node --check streamkeeper/static/assets/app.js` 与 `python -m compileall -q streamkeeper` 通过）。
+- **直播按作者归档（08:38 复验）**：抖音房间 `262145228438` 新会话实际落盘 `recordings/douyin/农村人_7609539882386261041/262145228438/20261216_083807_87999/seg_*.ts`，会话 `record_dir` 与 `live_segments.path` 同步更新；含文件的历史旧版目录保持原样兼容，空旧目录自动迁移到作者分层。
+- **自动化测试**：`python -m pytest -q` → `40 passed`（含评论边界回归测试，以及直播作者目录命名、会话目录持久化、历史目录兼容/空目录迁移测试；`node --check streamkeeper/static/assets/app.js` 与 `python -m compileall -q streamkeeper` 通过）。
 
 完整实测过程、接口探测结论与偏差修正记录见 [docs/field-notes.md](docs/field-notes.md)。
 

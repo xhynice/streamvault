@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from streamkeeper.core.errors import DownloadError, NotFoundError, PlatformError, StreamKeeperError, UnsupportedUrlError
-from streamkeeper.core.models import CommentRecord, WorkRecord, safe_filename
+from streamkeeper.core.models import CommentRecord, WorkRecord, author_dir_name, safe_filename
 from streamkeeper.db.database import now_ts
 
 logger = logging.getLogger(__name__)
@@ -82,12 +82,7 @@ class CollectService:
     @staticmethod
     def author_dir_name(*, author_id: str = "", author_name: str = "", author_unique_id: str = "") -> str:
         """按作者归档：优先使用「作者昵称_稳定ID」，避免同名冲突，同时保持目录可读。"""
-        name = safe_filename(author_name, fallback="", max_len=40) if str(author_name or "").strip() else ""
-        stable_raw = str(author_id or author_unique_id or "").strip()
-        stable = safe_filename(stable_raw, fallback="", max_len=32) if stable_raw else ""
-        if name and stable:
-            return name if stable.lower() in name.lower() else f"{name}_{stable}"
-        return name or stable or "unknown_author"
+        return author_dir_name(author_id=author_id, author_name=author_name, author_unique_id=author_unique_id)
 
     @staticmethod
     def work_folder_name(work_id: str, title: str = "") -> str:

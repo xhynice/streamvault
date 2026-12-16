@@ -102,7 +102,7 @@
 
 | 项目 | 方式 | 结果 |
 | --- | --- | --- |
-| 单元/集成测试 | `python -m pytest -q` | 37 passed |
+| 单元/集成测试 | `python -m pytest -q` | 40 passed |
 | 签名 | ABogus 固定时钟/随机稳定、URL 参数规范化、身份工具 | 通过 |
 | 限流 | 令牌桶 burst、节流等待、风控冷却、成功恢复 | 通过 |
 | 规则 | 热更新、持久化、恢复默认、远端同步、校验 | 通过 |
@@ -156,7 +156,7 @@
 ### 8.7 自动化测试
 
 - 新增 `tests/test_auth.py`（PBKDF2 校验、默认密码登录、token 签名/过期/篡改、改密轮换 secret 使旧会话失效、重启恢复、5 次失败锁定与 IP 隔离）；`tests/test_cache.py`（TTL 命中/过期、single-flight 8 并发只调用 1 次 loader、异常传播与清理）；`tests/test_rate_limit_state.py`（冷却期内 success 不清等级、export/import 状态恢复）；`tests/test_danmaku.py`（进房/心跳帧 envelope、feed 分类与 event_id、gift 连击乘数、stats 去重、watching）；`tests/test_monitor_migration.py`（旧 SQLite 无 kind 列自动迁移、创建 work 订阅、monitor_events 去重、collect_checkpoints 存取删、抖音 reflow URL 识别）。
-- `python -m pytest -q` → 30 passed（当轮）；后续补充评论边界测试见第 10 节，当前全量 37 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
+- `python -m pytest -q` → 30 passed（当轮）；后续补充评论边界测试见第 10 节、直播目录测试见第 11 节，当前全量 40 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
 
 ## 9. 后续待办
 
@@ -168,7 +168,7 @@
 ## 9. 本地目录分层补充
 
 - 新作品落盘目录调整为 `media/{platform}/{作者昵称}_{稳定ID}/{文案摘要}_{work_id}/`，元数据同步调整为 `metadata/{platform}/{作者昵称}_{稳定ID}/{文案摘要}_{work_id}.json`。
-- 直播录制原本即按 `recordings/{platform}/{room_key}/{会话目录}/` 区分平台与主播稳定标识。
+- 直播录制目录最初为 `recordings/{platform}/{room_key}/{会话目录}/`；2026-12-16 08:38 起改为与作品一致的作者分层：`recordings/{platform}/{作者昵称}_{稳定作者ID}/{room_key}/{会话目录}/`，已有含录像文件的旧目录继续沿用数据库 `record_dir`，不迁移不破坏文件。
 - 已有作品优先沿用 `works.local_dir`，旧版平铺目录可继续读取/下载/导出，不会因升级丢失文件。
 - 新增 `test_work_dir_separates_platform_and_author` 覆盖同名作者不同 ID、跨平台隔离与无作者兜底；后追加作品目录名规则：`{文案摘要}_{work_id}`，标点转空格、emoji/路径非法字符清理、摘要限 40 字、空文案回退 `无标题`，元数据目录镜像媒体目录；`test_work_folder_name_uses_safe_title_and_stable_id` 覆盖碰撞与清理；全量测试 31 passed。
 
@@ -213,4 +213,12 @@
   8. 评论长任务在大量回复处理期间没有任务心跳更新，可能被看门狗视作心跳超时；新增每 5 秒节流 `touch_task()` 更新 `tasks.heartbeat_at`（下载等待与直播录制已有各自心跳）。
   9. 快手直播房间标题/主播名 fallback 增加 `stream.title/item.title/author.nickname`；直播会话更新用 `room.title or session.title` 防止空标题覆盖，录制日志标题使用 `room.title or room.anchor_name or room_key`。
   10. 前端作品抽屉评论页增加 `comments_status` 徽章（已完成/部分完成/采集失败/采集中）与 partial/failed 说明提示，避免用户误以为评论已完整。
-- 新增自动化测试（`tests/test_collector.py`）：total 含回复且 DB 唯一计数一致、回复短缺终态无断点且重复运行幂等、用户回复上限截断非可续、页截断保留游标并在调大上限后续采、回复中途取消恢复不漏根评论页且不重拉旧回复页、空评论 completed。全量 `python -m pytest -q` → **37 passed**；`python -m compileall -q streamkeeper`、`node --check streamkeeper/static/assets/app.js` 通过。
+- 新增自动化测试（`tests/test_collector.py`）：total 含回复且 DB 唯一计数一致、回复短缺终态无断点且重复运行幂等、用户回复上限截断非可续、页截断保留游标并在调大上限后续采、回复中途取消恢复不漏根评论页且不重拉旧回复页、空评论 completed。全量 `python -m pytest -q` → **37 passed**（当轮）；`python -m compileall -q streamkeeper`、`node --check streamkeeper/static/assets/app.js` 通过。
+
+## 11. 直播录制按作者目录归档（2026-12-16 08:35–08:40 CST）
+
+- 需求补齐：直播录制与作品/元数据一样按平台 + 作者分层。结构为 `recordings/{platform}/{作者昵称}_{稳定作者ID}/{room_key}/{会话目录}/seg_*.ts`，其中稳定作者 ID 优先取房间 `anchor_id`，缺失时退到 `room_id`/`room_key`；昵称优先 `anchor_name`，其次 `title`/`room_key`；直播间目录保持稳定的 `room_key`，同一主播的多次直播按会话子目录归档，便于连续录制与历史浏览。
+- 实现：`core/models.py` 抽出共享 `author_dir_name`（采集与直播共用同一命名/去重规则）；`LiveManager.record_dir_for()` 生成目标路径，`_ensure_session_record_dir()` 在首次拿到真实房间资料后创建目录并持久化 `live_sessions.record_dir`；创建会话时不再预建平铺空目录。
+- 兼容：`live_sessions.record_dir` 已指向含录像文件的旧版目录时保持原样，不移动 `live_segments.path` 指向的文件、不破坏已有录像；旧版空目录会自动迁移到作者分层目录。录制重启恢复时沿用已保存的作者目录。
+- 实测：重启 `/tmp/sv_qa2`（8012）最新服务后开启抖音真实直播 `262145228438`（SD1，约 6 秒）并停止，会话 #2 `record_dir=/tmp/sv_qa2/recordings/douyin/农村人_7609539882386261041/262145228438/20261216_083807_87999`，1 段 633,560 字节；会话 #1（旧版目录）保持原路径不受影响。
+- 测试：新增 `tests/test_live_paths.py`（3 项）覆盖抖音/快手作者目录命名、同名作者隔离、跨平台隔离、缺省 fallback、会话目录创建与持久化、重复调用不生成新目录、历史含文件目录保留与空旧目录迁移；全量 `python -m pytest -q` → **40 passed**，`compileall` 通过。

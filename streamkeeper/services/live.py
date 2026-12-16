@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import shutil
 import signal
 import time
 from collections import deque
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from streamkeeper.core.errors import NeedCaptchaError, OfflineError, PlatformError, RiskControlError, StreamKeeperError
+from streamkeeper.core.models import author_dir_name, safe_filename
 from streamkeeper.db.database import now_ts
 from streamkeeper.platforms.kuaishou.parser import DESKTOP_UA
 from streamkeeper.platforms.douyin.signer import PROFILE_UA
@@ -65,19 +67,50 @@ class LiveManager:
         limits = self._rules(platform).get("limits") or {}
         return max(0.6, float(limits.get("live_poll_interval_s") or 2.0))
 
+    def record_dir_for(self, platform: str, room_key: str, session_name: str, room: Any) -> Path:
+        """直播归档目录：平台/作者（昵称_稳定ID）/直播间稳定标识/会话目录。"""
+        anchor_id = str(getattr(room, "anchor_id", "") or getattr(room, "room_id", "") or room_key or "unknown")
+        anchor_name = str(getattr(room, "anchor_name", "") or getattr(room, "title", "") or room_key or "unknown")
+        author_dir = author_dir_name(author_id=anchor_id, author_name=anchor_name)
+        room_dir = safe_filename(str(room_key), fallback="room", max_len=80)
+        return (self.settings.recordings_dir / safe_filename(platform, fallback="platform", max_len=32)
+                / author_dir / room_dir / session_name)
+
+    async def _ensure_session_record_dir(self, session: dict[str, Any], room: Any, record_dir: Path | None) -> Path:
+        """拿到真实主播资料后确定会话目录；空目录迁到作者分层，含文件的历史目录保持原样兼容。"""
+        platform = str(session.get("platform") or "")
+        room_key = str(session.get("room_key") or "")
+        if record_dir is not None and str(record_dir) not in {"", "."}:
+            session_name = record_dir.name
+        else:
+            stamp = time.strftime("%Y%m%d_%H%M%S")
+            session_name = f"{stamp}_{int(time.time() * 1000) % 100000}"
+        desired = self.record_dir_for(platform, room_key, session_name, room)
+        if record_dir is not None and str(record_dir) not in {"", "."} and record_dir.exists() and record_dir.resolve() != desired.resolve():
+            try:
+                has_files = any(p.is_file() for p in record_dir.rglob("*"))
+            except OSError:
+                has_files = True
+            if has_files:
+                return record_dir
+            shutil.rmtree(record_dir, ignore_errors=True)
+        desired.mkdir(parents=True, exist_ok=True)
+        if str(session.get("record_dir") or "") != str(desired):
+            await self.db.update_live_session(int(session["id"]), record_dir=str(desired))
+            session["record_dir"] = str(desired)
+        return desired
+
     async def create_session(
         self, *, platform: str, room_key: str, task_id: int | None = None, quality: str = "best",
         record_enabled: bool = True, danmaku_enabled: bool = True, danmaku_categories: list[str] | None = None,
         options: dict[str, Any] | None = None,
     ) -> int:
-        stamp = time.strftime("%Y%m%d_%H%M%S")
-        prelim_dir = self.settings.recordings_dir / platform / str(room_key) / f"{stamp}_{int(time.time() * 1000) % 100000}"
-        prelim_dir.mkdir(parents=True, exist_ok=True)
+        # 会话目录在首次拿到真实主播昵称/稳定 ID 后按「平台/作者/直播间/会话」创建，避免产生平铺空目录
         session_id = await self.db.create_live_session({
             "task_id": task_id, "platform": platform, "room_key": str(room_key), "status": "starting",
             "quality_requested": quality or "best", "record_enabled": record_enabled,
             "danmaku_enabled": danmaku_enabled, "danmaku_categories": danmaku_categories or [],
-            "record_dir": str(prelim_dir), "options": options or {},
+            "record_dir": "", "options": options or {},
         })
         self._publish("live.session", session_id=session_id, platform=platform, room_key=str(room_key), status="starting")
         return session_id
@@ -204,10 +237,7 @@ class LiveManager:
         fetch_key = room_key
         if platform == "kuaishou" and str((session.get("options") or {}).get("url") or "").startswith("http"):
             fetch_key = str((session.get("options") or {}).get("url") or "")
-        record_dir = Path(session["record_dir"] or "")
-        if not str(record_dir):
-            record_dir = self.settings.recordings_dir / platform / str(room_key) / str(session_id)
-        record_dir.mkdir(parents=True, exist_ok=True)
+        record_dir: Path | None = Path(session["record_dir"]) if session.get("record_dir") else None
         options = dict(session.get("options") or {})
         try:
             segment_seconds = max(2, min(3600, int(options.get("segment_seconds") or getattr(self.settings, "segment_seconds", 10) or 10)))
@@ -307,6 +337,7 @@ class LiveManager:
                         backoff = min(30.0, backoff * 1.4)
                         continue
                     display_title = room.title or room.anchor_name or room_key
+                    record_dir = await self._ensure_session_record_dir(session, room, record_dir)
                     await self.db.update_live_session(
                         session_id, status="live", quality_actual=chosen.quality, stream_url=chosen.url,
                         room_id=room.room_id or "", title=room.title or session.get("title") or "",
@@ -399,7 +430,7 @@ class LiveManager:
         result = {
             "session_id": session_id, "platform": platform, "room_key": room_key, "status": final_status,
             "error": final_error, "reconnects": reconnect_count, "duration_s": round(time.monotonic() - session_started, 1),
-            "segments": len(await self.db.list_live_segments(session_id)), "record_dir": str(record_dir),
+            "segments": len(await self.db.list_live_segments(session_id)), "record_dir": str(record_dir) if record_dir else "",
         }
         self._results[session_id] = result
         return result
