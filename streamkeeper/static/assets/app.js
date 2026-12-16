@@ -237,7 +237,7 @@ function skeletonRows(n = 4) {
   return `<div class="task-list">${out}</div>`;
 }
 function emptyState(iconName, title, text = '', actionHtml = '') {
-  return `<div class="empty"><div class="empty-icon">${icon(iconName)}</div><strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ''}${actionHtml}</div>`;
+  return `<div class="empty"><div class="empty-icon">${icon(iconName)}</div><strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ''}${actionHtml ? `<div class="empty-actions">${actionHtml}</div>` : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ API 客户端
@@ -303,7 +303,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = resolved;
   document.documentElement.style.colorScheme = resolved;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b0d12' : '#ffffff');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0b0c0f' : '#ffffff');
   updateThemeButtons();
 }
 function setTheme(mode) {
@@ -443,7 +443,7 @@ function renderShell() {
   app.innerHTML = `<div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/><circle cx="17.8" cy="17.6" r="1.8" fill="#fff" stroke="none"/></svg></div>
+        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/><circle cx="17.8" cy="17.6" r="1.8" fill="currentColor" stroke="none"/></svg></div>
         <div><div class="brand-name">流藏</div><div class="brand-sub">StreamVault</div></div>
       </div>
       <div class="side-cta"><button class="btn btn-primary btn-block" data-action="collect-open">${icon('plus')}新建采集</button></div>
@@ -465,7 +465,7 @@ function renderShell() {
     <div class="main">
       <header class="topbar">
         <div class="mobile-brand">
-          <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/></svg></div>
+          <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/></svg></div>
           <span>流藏</span>
         </div>
         <div class="topbar-title"><h1 id="page-title">总览</h1><p id="page-sub"></p></div>
@@ -689,11 +689,11 @@ async function loadOverview(silent = false) {
 }
 function overviewSkeleton() {
   return `<div class="page-enter">
-    <div class="skeleton" style="height:104px;border-radius:24px;margin-bottom:18px"></div>
+    <div class="skeleton" style="height:54px;border-radius:12px;margin-bottom:12px"></div>
     <div class="sk-stat-grid">${'<div class="skeleton sk-stat"></div>'.repeat(4)}</div>
     <div class="overview-grid">
-      <div class="card card-pad"><div class="skeleton sk-title" style="margin-bottom:16px"></div><div class="mini-work-grid">${'<div class="skeleton" style="height:84px;border-radius:13px"></div>'.repeat(4)}</div></div>
-      <div class="sk-box"><div class="skeleton sk-line" style="width:35%"></div><div class="skeleton" style="height:46px"></div><div class="skeleton" style="height:46px"></div><div class="skeleton" style="height:46px"></div></div>
+      <div class="card card-pad"><div class="skeleton sk-title" style="margin-bottom:12px"></div><div class="mini-work-grid">${'<div class="skeleton" style="height:60px;border-radius:9px"></div>'.repeat(4)}</div></div>
+      <div class="sk-box"><div class="skeleton sk-line" style="width:35%"></div><div class="skeleton" style="height:38px"></div><div class="skeleton" style="height:38px"></div><div class="skeleton" style="height:38px"></div></div>
     </div>
   </div>`;
 }
@@ -709,82 +709,83 @@ function overviewHtml(d) {
   const risk = d.risk_events || [];
   const running = d.running_tasks || 0;
   return `
-  <div class="hero-strip">
-    <div class="hero-main">
-      <h2>把每一帧喜欢，都稳稳收藏。</h2>
-      <p>抖音 / 快手 · 游客态优先 · 断点续传 · 直播录制与分类弹幕归档</p>
+  <div class="command-bar">
+    <div class="command-copy">
+      <span class="command-icon">${icon('sparkles')}</span>
+      <div><strong>采集工作台</strong><span class="sub">抖音 / 快手 · 游客态优先 · 断点续传</span></div>
     </div>
-    <div class="hero-actions">
-      <button class="btn solid" data-action="collect-open">${icon('sparkles')}开始采集</button>
-      <button class="btn" data-action="route-live">${icon('live')}直播录制</button>
+    <div class="quick-capture">
+      <div class="input-wrap">${icon('link')}<input class="input" id="quick-url" placeholder="粘贴作品 / 主页 / 直播间链接，立即解析" autocomplete="off" aria-label="快速采集链接"></div>
+      <button class="btn btn-primary" data-action="quick-collect">${icon('sparkles')}解析采集</button>
     </div>
+    <div class="command-actions"><button class="btn btn-sm" data-action="route-live">${icon('live')}直播录制</button></div>
   </div>
   <div class="stat-grid">
     <div class="stat-card card">
       <div class="stat-top"><span class="stat-label">已入库作品</span><span class="stat-icon">${icon('works')}</span></div>
       <div class="stat-value">${fmtNum(st.works || 0)}<small>条</small></div>
-      <div class="stat-foot">${icon('clock')}今日新增 ${d.works_today || 0} 条 · 评论 ${fmtNum(st.comments || 0)}</div>
+      <div class="stat-foot">${icon('clock')}<span>今日新增 ${d.works_today || 0} 条 · 评论 ${fmtNum(st.comments || 0)}</span></div>
     </div>
     <div class="stat-card card">
       <div class="stat-top"><span class="stat-label">本地归档占用</span><span class="stat-icon green">${icon('database')}</span></div>
       <div class="stat-value">${fmtBytes(totalBytes)}</div>
-      <div class="stat-foot">${icon('live')}录像 ${fmtBytes(st.recording_bytes || 0)} · 弹幕 ${fmtNum(st.danmaku || 0)} 条</div>
+      <div class="stat-foot">${icon('live')}<span>录像 ${fmtBytes(st.recording_bytes || 0)} · 弹幕 ${fmtNum(st.danmaku || 0)} 条</span></div>
     </div>
     <div class="stat-card card">
       <div class="stat-top"><span class="stat-label">活跃任务</span><span class="stat-icon warn">${icon('activity')}</span></div>
       <div class="stat-value">${d.active_tasks || 0}<small>${running ? `运行中 ${running}` : '个'}</small></div>
-      <div class="stat-foot">${icon('checkCircle')}已完成 ${d.completed_tasks || 0} · 失败 ${d.failed_tasks || 0}</div>
+      <div class="stat-foot">${icon('checkCircle')}<span>已完成 ${d.completed_tasks || 0} · 失败 ${d.failed_tasks || 0}</span></div>
     </div>
     <div class="stat-card card">
       <div class="stat-top"><span class="stat-label">直播与订阅</span><span class="stat-icon purple">${icon('radio')}</span></div>
       <div class="stat-value">${d.active_live || 0}<small>路直播</small></div>
-      <div class="stat-foot">${icon('bell')}启用订阅 ${d.subscriptions || 0} 个</div>
+      <div class="stat-foot">${icon('bell')}<span>启用订阅 ${d.subscriptions || 0} 个</span></div>
     </div>
   </div>
   <div class="overview-grid">
     <div>
       <div class="section-head"><div><h2>最近入库</h2><div class="sub">最新采集保存的作品</div></div><button class="btn btn-sm btn-ghost" data-action="route-works">查看全部 ${icon('chevronRight')}</button></div>
-      ${works.length ? `<div class="mini-work-grid">${works.map(w => `
+      ${works.length ? `<div class="mini-work-grid">${works.slice(0, 4).map(w => `
         <button class="mini-work" data-action="open-work" data-platform="${esc(w.platform)}" data-work-id="${esc(w.work_id)}">
           <div class="thumb">${coverHtml(w.cover_url, w.title)}</div>
           <div class="info">
             <div class="t">${esc(w.title || w.desc_text || w.work_id)}</div>
-            <div class="m">${platformBadge(w.platform)}<span>${esc(w.author_name || '未知作者')}</span></div>
+            <div class="m">${platformBadge(w.platform)}<span class="m-author">${esc(w.author_name || '未知作者')}</span></div>
             <div class="m">${workStatusBadge(w.download_status)}<span>${fmtRel(w.collected_at)}</span></div>
           </div>
-        </button>`).join('')}</div>` : `<div class="card">${emptyState('inbox', '还没有采集过作品', '点击「新建采集」粘贴抖音或快手作品链接，几秒钟即可完成入库。', `<button class="btn btn-primary btn-sm" data-action="collect-open">${icon('plus')}新建采集</button>`)}</div>`}
+        </button>`).join('')}</div>` : `<div class="card">${emptyState('inbox', '还没有采集过作品', '粘贴抖音或快手作品链接，几秒钟即可完成入库。', `<button class="btn btn-primary btn-sm" data-action="collect-open">${icon('plus')}新建采集</button>`)}</div>`}
       <div class="section-head"><div><h2>直播录制</h2><div class="sub">录制中的会话与自动恢复状态</div></div><button class="btn btn-sm btn-ghost" data-action="route-live">直播采集 ${icon('chevronRight')}</button></div>
       <div class="card">
-        ${sessions.length ? sessions.map(s => `<div class="live-mini-row" data-action="open-live-session" data-id="${s.id}">
+        ${sessions.length ? sessions.slice(0, 4).map(s => `<div class="live-mini-row" data-action="open-live-session" data-id="${s.id}">
           <span class="dot ${s.status === 'live' ? 'pulse' : 'warn'}"></span>
-          <div class="tm"><strong>${esc(s.title || '直播录制')}</strong><span style="font-size:11.5px;color:var(--text-3)">${esc(PLATFORM_NAME[s.platform] || s.platform)} · ${esc(s.anchor_name || '')} · ${fmtBytes(s.segments_bytes || 0)}</span></div>
+          <div class="tm"><strong>${esc(s.title || '直播录制')}</strong><span>${esc(PLATFORM_NAME[s.platform] || s.platform)} · ${esc(s.anchor_name || '')} · ${fmtBytes(s.segments_bytes || 0)}</span></div>
           <span class="badge ${s.status === 'live' ? 'green' : s.status === 'reconnecting' ? 'warn' : 'blue'}">${esc(s.status === 'live' ? '录制中' : s.status === 'reconnecting' ? '重连中' : s.status === 'starting' ? '启动中' : s.status)}</span>
-        </div>`).join('') : `<div class="empty" style="padding:26px 16px"><div class="empty-icon">${icon('live')}</div><strong>当前没有活跃录制</strong><p>在「直播采集」中发现正在直播的房间，选择画质即可录制与采集弹幕。</p><button class="btn btn-soft btn-sm" data-action="route-live">${icon('radio')}去看看谁在直播</button></div>`}
+        </div>`).join('') : `<div class="empty compact"><div class="empty-icon">${icon('live')}</div><strong>当前没有活跃录制</strong><p>在「直播采集」发现直播间，选择画质即可录制并采集分类弹幕。</p><button class="btn btn-soft btn-sm" data-action="route-live">${icon('radio')}去看看谁在直播</button></div>`}
       </div>
     </div>
     <div>
       <div class="section-head"><div><h2>最近任务</h2><div class="sub">后台任务队列</div></div><button class="btn btn-sm btn-ghost" data-action="route-tasks">任务中心 ${icon('chevronRight')}</button></div>
-      <div class="card card-pad" style="padding:6px 0">
+      <div class="card list-card">
         ${tasks.length ? tasks.slice(0, 6).map(t => `<div class="task-mini-row" data-action="open-task" data-id="${t.id}">
           ${taskTypeIcon(t.type)}
           <div class="tm"><strong>${esc(t.title)}</strong><span>${esc(typeLabel(t.type))} · ${fmtRel(t.updated_at)}</span></div>
           ${statusBadge(t.status)}
-        </div>`).join('') : `<div style="padding:22px 16px;text-align:center;font-size:12.5px;color:var(--text-3)">暂无任务记录</div>`}
+        </div>`).join('') : `<div style="padding:20px 14px;text-align:center;font-size:12px;color:var(--text-3)">暂无任务记录</div>`}
       </div>
       <div class="section-head"><div><h2>运行环境</h2></div></div>
       <div class="card storage-mini">
-        <div class="row"><span style="color:var(--text-3)">平台接入</span><span>${platforms.map(p => `${esc(PLATFORM_NAME[p.platform] || p.platform)} <b>${p.works}</b>`).join(' · ') || '抖音 · 快手'}</span></div>
-        <div class="row"><span style="color:var(--text-3)">游客态优先</span><span class="badge green">已启用</span></div>
-        ${Object.entries(limits).map(([p, l]) => `<div class="row"><span style="color:var(--text-3)">${esc(PLATFORM_NAME[p] || p)} 限流</span><span>${l.rate_per_second}/s · 冷却 ${l.cooldown_remaining_s || 0}s</span></div>`).join('')}
-        <div class="row"><span style="color:var(--text-3)">Hugging Face Bucket</span><span>${hf.writable ? `<span class="badge green">已连接</span>` : `<span class="badge outline">未配置</span>`}</span></div>
-        <div style="display:flex;gap:6px;margin-top:4px">
-          <button class="btn btn-sm btn-soft" style="flex:1" data-action="route-storage">${icon('cloud')}云存储</button>
-          <button class="btn btn-sm" style="flex:1" data-action="route-identity">${icon('shield')}风控状态</button>
+        <div class="row"><span>平台接入</span><span>${platforms.map(p => `${esc(PLATFORM_NAME[p.platform] || p.platform)} <b>${p.works}</b>`).join(' · ') || '抖音 · 快手'}</span></div>
+        <div class="row"><span>游客态优先</span><span class="badge green">已启用</span></div>
+        ${Object.entries(limits).map(([p, l]) => `<div class="row"><span>${esc(PLATFORM_NAME[p] || p)} 限流</span><span>${l.rate_per_second}/s · 冷却 ${l.cooldown_remaining_s || 0}s</span></div>`).join('')}
+        <div class="row"><span>Hugging Face Bucket</span><span>${hf.writable ? `<span class="badge green">已连接</span>` : `<span class="badge outline">未配置</span>`}</span></div>
+        <div class="mini-actions">
+          <button class="btn btn-sm btn-soft" data-action="route-storage">${icon('cloud')}云存储</button>
+          <button class="btn btn-sm" data-action="route-identity">${icon('shield')}风控状态</button>
         </div>
       </div>
       ${risk.length ? `<div class="section-head"><div><h2>最近风控事件</h2><div class="sub">自动冷却与游客身份刷新记录</div></div></div>
-      <div class="card card-pad" style="display:flex;flex-direction:column;gap:8px">
-        ${risk.slice(0, 4).map(r => `<div style="display:flex;gap:8px;align-items:flex-start;font-size:12px"><span class="badge ${r.kind === 'risk_control' || r.kind === 'error' ? 'red' : 'warn'}">${esc(r.kind)}</span><div style="flex:1;min-width:0"><div style="color:var(--text-2);word-break:break-word">${esc(r.message)}</div><div style="font-size:11px;color:var(--text-3);margin-top:2px">${esc(PLATFORM_NAME[r.platform] || r.platform || '系统')} · ${fmtRel(r.created_at)}</div></div></div>`).join('')}
+      <div class="card card-pad risk-mini-list">
+        ${risk.slice(0, 4).map(r => `<div class="risk-mini"><span class="badge ${r.kind === 'risk_control' || r.kind === 'error' ? 'red' : 'warn'}">${esc(r.kind)}</span><div class="rm-main"><div>${esc(r.message)}</div><small>${esc(PLATFORM_NAME[r.platform] || r.platform || '系统')} · ${fmtRel(r.created_at)}</small></div></div>`).join('')}
       </div>` : ''}
     </div>
   </div>`;
@@ -825,8 +826,8 @@ async function loadWorks(reset = true, silent = false) {
 }
 function worksPageSkeleton() {
   return `<div class="page-enter">
-    <div class="filter-bar"><div class="skeleton" style="height:38px;flex:1;max-width:320px;border-radius:10px"></div><div class="skeleton" style="height:30px;width:70px;border-radius:99px"></div><div class="skeleton" style="height:30px;width:70px;border-radius:99px"></div></div>
-    ${skeletonCards(8)}
+    <div class="filter-bar card toolbar-skeleton"><div class="skeleton" style="height:32px;flex:1;max-width:300px;border-radius:8px"></div><div class="skeleton" style="height:28px;width:64px;border-radius:99px"></div><div class="skeleton" style="height:28px;width:64px;border-radius:99px"></div><div class="skeleton" style="height:30px;width:96px;border-radius:8px;margin-left:auto"></div></div>
+    ${skeletonCards(10)}
   </div>`;
 }
 function workStats(w) {
@@ -867,30 +868,34 @@ function workCardHtml(w) {
 }
 function worksHtml() {
   const w = state.works;
+  const hasFilter = !!(w.search || w.platform || w.work_type);
   return `
-  <div class="filter-bar">
+  <div class="filter-bar card">
     <div class="input-wrap search-box">${icon('search')}<input class="input" id="works-search" placeholder="搜索标题、作者或作品 ID…" value="${esc(w.search)}" autocomplete="off"></div>
     <div class="chip-row scroll-x">
       ${[['', '全部平台'], ['douyin', '抖音'], ['kuaishou', '快手']].map(([v, l]) => `<button class="chip ${w.platform === v ? 'active' : ''}" data-action="works-platform" data-value="${v}">${l}</button>`).join('')}
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
-      <select class="select input-sm" id="works-type" style="width:104px" aria-label="作品类型">
+    <div class="filter-selects">
+      <select class="select input-sm" id="works-type" aria-label="作品类型">
         <option value="" ${w.work_type === '' ? 'selected' : ''}>全部类型</option>
         <option value="video" ${w.work_type === 'video' ? 'selected' : ''}>视频</option>
         <option value="image" ${w.work_type === 'image' ? 'selected' : ''}>图文</option>
       </select>
-      <select class="select input-sm" id="works-order" style="width:128px" aria-label="排序方式">
+      <select class="select input-sm" id="works-order" aria-label="排序方式">
         <option value="updated_at DESC" ${w.order === 'updated_at DESC' ? 'selected' : ''}>最近更新</option>
         <option value="create_time DESC" ${w.order === 'create_time DESC' ? 'selected' : ''}>最新发布</option>
         <option value="collected_at DESC" ${w.order === 'collected_at DESC' ? 'selected' : ''}>最近入库</option>
       </select>
-      <button class="icon-btn sm" data-action="works-refresh" title="刷新">${icon('refresh')}</button>
+      <button class="icon-btn sm" data-action="works-refresh" title="刷新" aria-label="刷新作品库">${icon('refresh')}</button>
     </div>
   </div>
-  <div class="result-count"><span>共 <b>${fmtNum(w.total)}</b> 条作品${w.search ? ` · 搜索「${esc(w.search)}」` : ''}</span><span>${w.loading ? '<span class="spinner" style="width:13px;height:13px;vertical-align:-2px"></span> 加载中' : ''}</span></div>
+  <div class="result-count">
+    <span>共 <b>${fmtNum(w.total)}</b> 条作品${w.search ? ` · 搜索「${esc(w.search)}」` : ''}${w.loading ? ' <span class="spinner" style="width:12px;height:12px;vertical-align:-2px;margin-left:4px"></span>' : ''}</span>
+    ${hasFilter ? `<button class="btn btn-sm btn-ghost" data-action="works-clear">${icon('x')}清空筛选</button>` : `<span class="muted">${w.order === 'updated_at DESC' ? '按最近更新排序' : w.order === 'create_time DESC' ? '按最新发布排序' : '按最近入库排序'}</span>`}
+  </div>
   ${w.items.length ? `<div class="works-grid">${w.items.map(workCardHtml).join('')}</div>
-    ${w.items.length < w.total ? `<div class="load-more-wrap"><button class="btn btn-soft" data-action="works-more" ${w.loading ? 'disabled' : ''}>${w.loading ? '<span class="spinner"></span>加载中…' : `加载更多（剩余 ${w.total - w.items.length} 条）`}</button></div>` : `<div class="load-more-wrap" style="color:var(--text-3);font-size:12px">已展示全部作品</div>`}`
-    : emptyState('works', w.search || w.platform || w.work_type ? '没有符合条件的作品' : '作品库还是空的', w.search ? '试试更换关键词或清空筛选条件。' : '粘贴抖音或快手作品链接开始采集，支持视频、图文、评论与评论图片。', `<button class="btn btn-primary btn-sm" data-action="collect-open">${icon('plus')}新建采集</button>`)}
+    ${w.items.length < w.total ? `<div class="load-more-wrap"><button class="btn btn-soft" data-action="works-more" ${w.loading ? 'disabled' : ''}>${w.loading ? '<span class="spinner"></span>加载中…' : `加载更多（剩余 ${w.total - w.items.length} 条）`}</button></div>` : `<div class="load-more-wrap muted-line">已展示全部作品</div>`}`
+    : emptyState('works', hasFilter ? '没有符合条件的作品' : '作品库还是空的', w.search ? '试试更换关键词或清空筛选条件。' : '粘贴抖音或快手作品链接开始采集，支持视频、图文、评论与评论图片。', `${hasFilter ? `<button class="btn btn-sm" data-action="works-clear">清空筛选</button>` : ''}<button class="btn btn-primary btn-sm" data-action="collect-open">${icon('plus')}新建采集</button>`)}
   `;
 }
 
@@ -1093,29 +1098,29 @@ async function loadTasks(reset = true, silent = false) {
   }
 }
 function tasksSkeleton() {
-  return `<div class="page-enter"><div class="skeleton" style="height:34px;width:320px;border-radius:99px;margin-bottom:16px"></div>${skeletonRows(5)}</div>`;
+  return `<div class="page-enter"><div class="filter-bar card toolbar-skeleton"><div class="skeleton" style="height:28px;width:220px;border-radius:99px"></div></div>${skeletonRows(6)}</div>`;
 }
 function taskCardHtml(t) {
   const pct = Math.round(Number(t.progress || 0));
   const active = ['pending', 'running', 'paused'].includes(t.status);
+  const actions = [
+    t.status === 'running' || t.status === 'pending' ? `<button class="btn btn-sm" data-action="task-action" data-id="${t.id}" data-act="pause">${icon('pause')}暂停</button>` : '',
+    t.status === 'paused' ? `<button class="btn btn-sm btn-soft" data-action="task-action" data-id="${t.id}" data-act="resume">${icon('play')}继续</button>` : '',
+    active ? `<button class="btn btn-sm btn-ghost" data-action="task-action" data-id="${t.id}" data-act="cancel">${icon('x')}取消</button>` : '',
+    t.status === 'failed' || t.status === 'cancelled' ? `<button class="btn btn-sm btn-soft" data-action="task-action" data-id="${t.id}" data-act="retry">${icon('refresh')}重试</button>` : '',
+  ].filter(Boolean).join('');
   return `<div class="task-card" data-action="open-task" data-id="${t.id}" tabindex="0">
     <div class="task-head">
       ${taskTypeIcon(t.type)}
       <div class="task-info">
         <div class="t">${esc(t.title)}</div>
-        <div class="m">${platformBadge(t.platform)}<span>${esc(typeLabel(t.type))}</span><span>#${t.id}</span><span>${fmtRel(t.updated_at)}</span>${t.attempts > 1 ? `<span>第 ${t.attempts} 次尝试</span>` : ''}</div>
+        <div class="m">${platformBadge(t.platform)}<span>${esc(typeLabel(t.type))}</span><span class="task-id">#${t.id}</span><span>${fmtRel(t.updated_at)}</span>${t.attempts > 1 ? `<span class="task-attempt">第 ${t.attempts} 次尝试</span>` : ''}</div>
       </div>
-      <div class="task-right">${statusBadge(t.status)}</div>
+      <div class="task-right">${statusBadge(t.status)}<span class="task-chevron">${icon('chevronRight')}</span></div>
     </div>
     ${active || t.status === 'failed' ? `<div class="task-progress-row"><div class="progress ${t.status === 'failed' ? 'red' : t.status === 'paused' ? 'warn' : ''}"><i style="width:${pct}%"></i></div><span class="pct">${pct}%</span></div>` : ''}
-    ${t.error ? `<div style="font-size:12px;color:var(--danger);display:flex;gap:5px;align-items:flex-start">${icon('alertTriangle')}<span style="word-break:break-word">${esc(t.error.slice(0, 160))}</span></div>` : ''}
-    <div class="task-actions" data-stop>
-      ${t.status === 'running' || t.status === 'pending' ? `<button class="btn btn-sm" data-action="task-action" data-id="${t.id}" data-act="pause">${icon('pause')}暂停</button>` : ''}
-      ${t.status === 'paused' ? `<button class="btn btn-sm btn-soft" data-action="task-action" data-id="${t.id}" data-act="resume">${icon('play')}继续</button>` : ''}
-      ${active ? `<button class="btn btn-sm btn-ghost" data-action="task-action" data-id="${t.id}" data-act="cancel">${icon('x')}取消</button>` : ''}
-      ${t.status === 'failed' || t.status === 'cancelled' ? `<button class="btn btn-sm btn-soft" data-action="task-action" data-id="${t.id}" data-act="retry">${icon('refresh')}重试</button>` : ''}
-      <button class="btn btn-sm btn-ghost" data-action="open-task" data-id="${t.id}">查看详情 ${icon('chevronRight')}</button>
-    </div>
+    ${t.error ? `<div class="task-error">${icon('alertTriangle')}<span>${esc(t.error.slice(0, 160))}</span></div>` : ''}
+    ${actions ? `<div class="task-actions" data-stop>${actions}</div>` : ''}
   </div>`;
 }
 function tasksHtml() {
@@ -1123,13 +1128,13 @@ function tasksHtml() {
   const filters = [['', '全部'], ['active', '进行中'], ['completed', '已完成'], ['failed', '失败'], ['paused', '已暂停']];
   const activeCount = t.items.filter(x => ['pending', 'running', 'paused'].includes(x.status)).length;
   return `
-  <div class="filter-bar">
+  <div class="filter-bar card">
     <div class="chip-row scroll-x">${filters.map(([v, l]) => `<button class="chip ${t.filter === v ? 'active' : ''}" data-action="task-filter" data-value="${v}">${l}</button>`).join('')}</div>
     <div class="spacer"></div>
     <button class="btn btn-sm" data-action="tasks-refresh">${icon('refresh')}刷新</button>
-    <button class="btn btn-sm btn-soft" data-action="collect-open">${icon('plus')}新建采集</button>
+    <button class="btn btn-sm btn-primary" data-action="collect-open">${icon('plus')}新建采集</button>
   </div>
-  <div class="result-count"><span>当前列表 ${t.items.length} 个任务 · 进行中 ${activeCount} 个</span><span>任务由后台调度器自动重试与恢复</span></div>
+  <div class="result-count"><span>当前显示 <b>${t.items.length}</b> 个任务 · 进行中 ${activeCount} 个</span><span class="muted">活跃任务优先 · 后台自动重试与恢复</span></div>
   ${t.items.length ? `<div class="task-list">${t.items.map(taskCardHtml).join('')}</div>` : emptyState('tasks', t.filter ? '没有该状态的任务' : '还没有任务', '新建采集、直播录制、订阅检查与云端同步任务都会出现在这里。', `<button class="btn btn-primary btn-sm" data-action="collect-open">${icon('plus')}新建采集</button>`)}
   `;
 }
@@ -1200,7 +1205,7 @@ async function loadLive(reset = true, silent = false) {
   if (!silent) root.innerHTML = liveSkeleton();
   const needDiscover = !lv.discover || reset === 'force';
   try {
-    const promises = [api('/api/live/sessions'), needDiscover ? api('/api/live/discover?limit=6', { timeout: 45000 }) : Promise.resolve(null)];
+    const promises = [api('/api/live/sessions'), needDiscover ? api('/api/live/discover?limit=8', { timeout: 45000 }) : Promise.resolve(null)];
     const [sessionsRes, discRes] = await Promise.all(promises);
     lv.sessions = sessionsRes.items;
     if (discRes) lv.discover = discRes;
@@ -1212,9 +1217,9 @@ async function loadLive(reset = true, silent = false) {
 }
 function liveSkeleton() {
   return `<div class="page-enter">
-    <div class="sk-box" style="height:128px;margin-bottom:20px"><div class="skeleton sk-line" style="width:30%"></div><div class="skeleton" style="height:38px;width:100%;border-radius:10px"></div></div>
+    <div class="sk-box" style="height:112px;margin-bottom:14px"><div class="skeleton sk-line" style="width:30%"></div><div class="skeleton" style="height:32px;width:100%;border-radius:8px"></div></div>
     <div class="section-head"><div class="skeleton sk-title"></div></div>
-    ${skeletonCards(4)}
+    ${skeletonCards(8)}
     <div class="section-head"><div class="skeleton sk-title"></div></div>
     ${skeletonRows(2)}
   </div>`;
@@ -1238,15 +1243,15 @@ function liveHtml() {
   const rooms = disc.items.filter(r => lv.platformFilter === 'all' || r.platform === lv.platformFilter);
   return `
   <div class="live-control-card card">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-      <div><div style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px">${icon('radio')}直播录制控制台</div><div style="font-size:12.5px;color:var(--text-3);margin-top:3px">多画质录制 · 断线自动重连 · 38 秒卡顿自愈 · 下播优雅收尾 · 弹幕分类入库</div></div>
-      <span class="badge blue">${icon('sparkles')}游客态优先</span>
+    <div class="live-console-head">
+      <div class="live-console-title-row"><div class="live-console-title">${icon('radio')}直播录制控制台</div><span class="badge blue">${icon('sparkles')}游客态优先</span></div>
+      <div class="live-console-sub">多画质录制 · 断线自动重连 · 卡顿自愈 · 下播优雅收尾 · 弹幕分类入库</div>
     </div>
     <div class="live-control-row">
       <div class="input-wrap">${icon('link')}<input class="input" id="live-url-input" placeholder="粘贴抖音 / 快手直播间链接，例如 https://live.douyin.com/…" autocomplete="off"></div>
       <button class="btn btn-primary" data-action="live-start-url">${icon('play')}解析并录制</button>
     </div>
-    <div class="notice plain">${icon('info')}<div>也可以直接从下方正在直播的房间点击「录制」；录制开始后可在「录制会话」中查看分段、弹幕分类与实时画面。</div></div>
+    <div class="live-console-tip">${icon('info')}<span>可直接粘贴链接，或从下方正在直播的房间一键开录；实时画面、分段与弹幕在录制会话中查看。</span></div>
   </div>
   <div class="section-head">
     <div><h2>正在直播</h2><div class="sub">${disc.cached ? '来自 30 秒内缓存' : '实时拉取平台直播推荐'} · 共 ${rooms.length} 个房间</div></div>
@@ -1257,8 +1262,8 @@ function liveHtml() {
       <button class="btn btn-sm" data-action="live-refresh" title="刷新推荐直播间">${icon('refresh')}刷新</button>
     </div>
   </div>
-  ${disc.errors && disc.errors.length ? `<div class="notice warn" style="margin-bottom:12px">${icon('alertTriangle')}<div>${disc.errors.map(e => `${esc(PLATFORM_NAME[e.platform] || e.platform)}：${esc(e.message)}`).join('；')}</div></div>` : ''}
-  ${lv.discoverLoading ? skeletonCards(4) : rooms.length ? `<div class="live-rooms-scroll">${rooms.map((r, idx) => {
+  ${disc.errors && disc.errors.length ? `<div class="notice warn compact" style="margin-bottom:10px">${icon('alertTriangle')}<div>${disc.errors.map(e => `${esc(PLATFORM_NAME[e.platform] || e.platform)}：${esc(e.message)}`).join('；')}</div></div>` : ''}
+  ${lv.discoverLoading ? `<div class="live-rooms-scroll">${'<div class="skeleton" style="height:206px;border-radius:12px"></div>'.repeat(8)}</div>` : rooms.length ? `<div class="live-rooms-scroll">${rooms.map((r) => {
     const realIdx = disc.items.indexOf(r);
     const names = (r.streams || []).slice(0, 3).map(s => s.label || s.quality).join(' / ');
     return `<div class="live-room-card">
@@ -1269,8 +1274,8 @@ function liveHtml() {
       </div>
       <div class="live-room-body">
         <div class="t">${esc(r.title || '直播中')}</div>
-        <div class="a">${platformBadge(r.platform)} <span style="margin-left:4px">${esc(r.anchor_name || '主播')}</span></div>
-        ${r.danmaku_available === false ? `<div style="font-size:11px;color:var(--warn);display:flex;align-items:center;gap:4px">${icon('alertTriangle')}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.danmaku_note || '游客态暂不支持弹幕')}</span></div>` : `<div style="font-size:11px;color:var(--text-3)">弹幕可用 · 支持分类筛选</div>`}
+        <div class="a">${platformBadge(r.platform)}<span>${esc(r.anchor_name || '主播')}</span></div>
+        ${r.danmaku_available === false ? `<div class="room-note warn">${icon('alertTriangle')}<span>${esc(r.danmaku_note || '游客态暂不支持弹幕')}</span></div>` : `<div class="room-note">弹幕可用 · 支持分类筛选</div>`}
         <div class="live-room-foot"><span class="stream-count">${r.stream_count || 0} 档 · ${esc(names || '自动画质')}</span><button class="btn btn-sm btn-primary" data-action="live-start-room" data-idx="${realIdx}">${icon('play')}录制</button></div>
       </div>
     </div>`;
@@ -1295,7 +1300,7 @@ function sessionsHtml() {
   return `<div class="sessions-list">${list.map(s => {
     const active = ['starting', 'live', 'reconnecting'].includes(s.status);
     const statusText = s.status === 'live' ? '录制中' : s.status === 'reconnecting' ? '重连中' : s.status === 'starting' ? '启动中' : s.status === 'ended' ? '已结束' : s.status === 'stopped' ? '已停止' : s.status === 'failed' ? '失败' : s.status;
-    const cls = s.status === 'live' ? 'green' : s.status === 'reconnecting' || s.status === 'starting' ? 'warn' : s.status === 'failed' ? 'red' : 'badge';
+    const cls = s.status === 'live' ? 'green' : s.status === 'reconnecting' || s.status === 'starting' ? 'warn' : s.status === 'failed' ? 'red' : 'outline';
     const totalDm = Object.values(s.categories || {}).reduce((a, b) => a + Number(b || 0), 0);
     return `<div class="session-row" data-action="open-live-session" data-id="${s.id}">
       <div class="session-cover">${coverHtml(s.cover_url, s.title)}</div>
@@ -1366,10 +1371,10 @@ function liveDetailHeadHtml(d) {
   const s = d.session;
   const active = ['starting', 'live', 'reconnecting'].includes(s.status);
   const statusText = s.status === 'live' ? '录制中' : s.status === 'reconnecting' ? '重连中' : s.status === 'starting' ? '启动中' : s.status === 'ended' ? '已结束（下播）' : s.status === 'stopped' ? '已手动停止' : s.status === 'failed' ? '录制失败' : s.status;
-  return `<button class="btn btn-sm btn-ghost back-btn" data-action="live-back">${icon('arrowLeft')}返回直播</button>
-    <div class="live-cover-tiny" style="width:44px;height:44px;border-radius:11px;overflow:hidden;background:var(--bg-soft);flex:none;position:relative">${coverHtml(s.cover_url, s.title)}</div>
+  return `<button class="btn btn-sm btn-ghost back-btn" data-action="live-back">${icon('arrowLeft')}<span class="back-label">返回直播</span></button>
+    <div class="live-cover-tiny">${coverHtml(s.cover_url, s.title)}</div>
     <div class="live-detail-title"><h2>${esc(s.title || '直播录制')}</h2><p>${esc(PLATFORM_NAME[s.platform] || s.platform)} · ${esc(s.anchor_name || '主播')} · 房间 ${esc(s.room_id || '—')}</p></div>
-    <span class="badge ${s.status === 'live' ? 'green' : s.status === 'reconnecting' || s.status === 'starting' ? 'warn' : s.status === 'failed' ? 'red' : 'badge'}">${active ? '<span class="dot" style="width:5px;height:5px;box-shadow:none"></span>' : ''}${esc(statusText)}</span>
+    <span class="badge ${s.status === 'live' ? 'green' : s.status === 'reconnecting' || s.status === 'starting' ? 'warn' : s.status === 'failed' ? 'red' : 'outline'}">${active ? '<span class="dot" style="width:5px;height:5px;box-shadow:none"></span>' : ''}${esc(statusText)}</span>
     ${active ? `<button class="btn btn-sm btn-danger" data-action="live-stop" data-id="${s.id}">${icon('stop')}停止录制</button>` : ''}`;
 }
 function liveStatsHtml(d) {
@@ -1384,7 +1389,7 @@ function segmentsHtml() {
   const segs = state.live.segments || [];
   if (!segs.length) return `<div style="padding:22px 16px;text-align:center;font-size:12.5px;color:var(--text-3)">等待第一个录制片段生成…（分段落盘（默认每 10 秒），断线不丢已录内容并支持实时预览）</div>`;
   return `<div class="segments-list">${segs.slice().reverse().map((g, i) => `<div class="segment-row">
-    <span class="seg-idx">${segs.length - i}</span>
+    <span class="seg-idx">${esc(g.sequence ?? (segs.length - i))}</span>
     <span class="seg-name">${esc((g.path || '').split('/').pop())}</span>
     <span class="seg-time">${fmtShort(g.started_at)}</span>
     <span class="dl-size">${fmtBytes(g.size_bytes)}</span>
@@ -1418,7 +1423,7 @@ function liveDetailHtml() {
         </div>
       </div>
       <div class="live-stats-row" id="live-stats-holder">${liveStatsHtml(d)}</div>
-      <div class="section-head" style="margin-top:8px"><div><h2>录像片段</h2><div class="sub">分段落盘 · 断线不丢已录内容</div></div><span class="badge">${lv.segments.length} 段</span></div>
+      <div class="section-head" style="margin-top:8px"><div><h2>录像片段</h2><div class="sub">最新片段在前 · 断线不丢已录内容</div></div><span class="badge">${lv.segments.length} 段</span></div>
       <div class="card" id="live-segments-holder">${segmentsHtml()}</div>
       <div class="card card-pad" style="margin-top:14px;padding:4px 16px">
         <div class="kv-list">
@@ -1623,7 +1628,7 @@ async function loadSubscriptions(silent = false) {
   }
 }
 function subsSkeleton() {
-  return `<div class="page-enter"><div class="skeleton" style="height:64px;border-radius:12px;margin-bottom:18px"></div><div class="sub-grid">${'<div class="sk-box" style="height:230px"></div>'.repeat(3)}</div></div>`;
+  return `<div class="page-enter"><div class="skeleton" style="height:44px;border-radius:10px;margin-bottom:12px"></div><div class="skeleton" style="height:46px;border-radius:12px;margin-bottom:12px"></div><div class="sub-grid">${'<div class="sk-box" style="height:218px"></div>'.repeat(3)}</div></div>`;
 }
 function fmtInterval(sec) {
   sec = Number(sec || 0);
@@ -1651,8 +1656,8 @@ function subKindMeta(kind) {
 function subsHtml() {
   const list = state.subscriptions || [];
   return `
-  <div class="notice" style="margin-bottom:16px">${icon('bell')}<div><strong>多类型订阅监测：</strong>支持账号主页（新作品）、单条作品（新增评论/回复监测）、直播间（开播自动录制 + 分类弹幕监测，下播自动收尾）。首次检查只建立基线；抖音主页可直接订阅，快手主页需 App 分享的完整链接（含 shareToken 参数）。</div></div>
-  <div class="filter-bar"><div class="spacer"></div><button class="btn btn-sm" data-action="subs-refresh">${icon('refresh')}刷新</button><button class="btn btn-primary btn-sm" data-action="sub-create">${icon('plus')}新建订阅</button></div>
+  <div class="notice compact" style="margin-bottom:12px">${icon('bell')}<div><strong>多类型订阅监测：</strong>账号主页新作品、作品新增评论 / 回复、直播间开播自动录制；首次检查仅建立基线，快手主页需 App 分享的完整链接（含 shareToken）。</div></div>
+  <div class="filter-bar card"><span class="filter-summary">共 <b>${list.length}</b> 个订阅 · 已启用 <b>${list.filter(s => s.enabled).length}</b> 个</span><div class="spacer"></div><button class="btn btn-sm" data-action="subs-refresh">${icon('refresh')}刷新</button><button class="btn btn-primary btn-sm" data-action="sub-create">${icon('plus')}新建订阅</button></div>
   ${list.length ? `<div class="sub-grid">${list.map(s => {
     const opt = subOptions(s.options);
     const kind = subKind(s); const km = subKindMeta(kind);
@@ -1764,7 +1769,7 @@ async function loadRules(silent = false) {
   }
 }
 function rulesSkeleton() {
-  return `<div class="page-enter"><div class="skeleton" style="height:64px;border-radius:12px;margin-bottom:18px"></div><div class="rules-grid">${'<div class="sk-box" style="height:190px"></div>'.repeat(2)}</div></div>`;
+  return `<div class="page-enter"><div class="skeleton" style="height:44px;border-radius:10px;margin-bottom:12px"></div><div class="rules-grid">${'<div class="sk-box" style="height:190px"></div>'.repeat(2)}</div></div>`;
 }
 function capabilityLabel(k) {
   const map = { work: '作品采集', work_types: '作品类型', work_single: '单作品', work_batch: '批量作品', comments: '评论采集', comments_l1: '一级评论', comments_l2: '二级回复', comment_replies: '二级回复', comment_media: '评论图片', comment_stickers: '评论表情', user_works: '用户作品列表', user_posts: '用户作品列表', live: '直播采集', live_multi_quality: '直播多画质', danmaku: '直播弹幕', danmaku_guest: '游客弹幕', danmaku_requires_login: '弹幕需登录', guest_cookie: '游客 Cookie', login_cookie: '登录 Cookie', subscription: '订阅监测' };
@@ -1779,7 +1784,7 @@ function capabilityItemHtml(k, v) {
 function rulesHtml() {
   const r = state.rules;
   return `
-  <div class="notice" style="margin-bottom:16px">${icon('sparkles')}<div><strong>规则热更新：</strong>平台接口域名、端点、签名参数、限流阈值、画质顺序与能力位全部集中在 JSON 规则中。修改并保存后立即生效（重建平台适配器与限流器），无需重启服务；内置默认规则可随时一键恢复。</div></div>
+  <div class="notice compact" style="margin-bottom:12px">${icon('sparkles')}<div><strong>规则热更新：</strong>接口域名、端点、签名参数、限流阈值与能力位集中在 JSON 规则中，保存后立即生效并重建适配器，内置默认可一键恢复。</div></div>
   <div class="section-head"><div><h2>平台规则</h2><div class="sub">点击卡片编辑 JSON 规则并热应用</div></div><div class="actions"><button class="btn btn-sm" data-action="rules-refresh">${icon('refresh')}刷新</button></div></div>
   <div class="rules-grid">${(r.items || []).map(item => `
     <div class="rule-card card" data-action="rule-open" data-platform="${esc(item.platform)}" tabindex="0">
@@ -1892,7 +1897,7 @@ async function loadIdentities(silent = false) {
   }
 }
 function identitiesSkeleton() {
-  return `<div class="page-enter"><div class="skeleton" style="height:64px;border-radius:12px;margin-bottom:18px"></div><div class="identity-grid">${'<div class="sk-box" style="height:220px"></div>'.repeat(2)}</div><div class="sk-box" style="height:180px;margin-top:18px"></div></div>`;
+  return `<div class="page-enter"><div class="skeleton" style="height:44px;border-radius:10px;margin-bottom:12px"></div><div class="identity-grid">${'<div class="sk-box" style="height:210px"></div>'.repeat(4)}</div><div class="sk-box" style="height:160px;margin-top:14px"></div></div>`;
 }
 function identitiesHtml() {
   const list = state.identities || [];
@@ -1920,7 +1925,7 @@ function identitiesHtml() {
     </div>`;
   };
   return `
-  <div class="notice" style="margin-bottom:16px">${icon('shield')}<div><strong>游客态优先：</strong>抖音通过一次无头浏览器引导获取 <code>UIFID_TEMP</code>、<code>ttwid</code> 等游客 Cookie 并由 <code>query/user</code> 绑定会话 webid，缓存数天；快手自动生成游客 <code>did</code>。只有当游客态无法覆盖的能力（例如快手登录态弹幕）才按需导入登录 Cookie，登录 Cookie 不会被用于普通游客请求。</div></div>
+  <div class="notice compact" style="margin-bottom:12px">${icon('shield')}<div><strong>游客态优先：</strong>抖音通过无头浏览器引导获取 <code>UIFID_TEMP</code>、<code>ttwid</code> 并绑定会话 webid；快手自动生成游客 <code>did</code>。仅游客态无法覆盖的能力才按需使用登录 Cookie。</div></div>
   <div class="identity-grid">
     ${card('douyin', 'guest', '游客身份', '用于抖音作品、评论、用户主页、直播与弹幕的默认身份；过期或风控时自动刷新。', id => `<button class="btn btn-sm btn-soft" data-action="identity-refresh" data-platform="douyin">${icon('refresh')}刷新游客身份</button><button class="btn btn-sm" data-action="identity-guest" data-platform="douyin">${icon('key')}手动设置游客 Cookie</button>${id.exists ? `<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-action="identity-delete" data-platform="douyin" data-kind="guest">${icon('trash')}清除</button>` : ''}`)}
     ${card('kuaishou', 'guest', '游客身份', '基于随机 did 的 H5 游客会话，用于快手作品、评论、直播推荐与多画质流。', id => `<button class="btn btn-sm btn-soft" data-action="identity-refresh" data-platform="kuaishou">${icon('refresh')}重置游客 did</button>${id.exists ? `<button class="btn btn-sm btn-ghost" style="color:var(--danger)" data-action="identity-delete" data-platform="kuaishou" data-kind="guest">${icon('trash')}清除</button>` : ''}`)}
@@ -1983,7 +1988,7 @@ async function loadStorage(silent = false) {
   }
 }
 function storageSkeleton() {
-  return `<div class="page-enter"><div class="skeleton" style="height:92px;border-radius:18px;margin-bottom:18px"></div><div class="sk-box" style="height:200px;margin-bottom:18px"></div><div class="sk-box" style="height:240px"></div></div>`;
+  return `<div class="page-enter"><div class="skeleton" style="height:74px;border-radius:12px;margin-bottom:12px"></div><div class="sk-stat-grid">${'<div class="skeleton sk-stat"></div>'.repeat(4)}</div><div class="sk-box" style="height:170px;margin-top:14px"></div><div class="sk-box" style="height:200px;margin-top:14px"></div></div>`;
 }
 function storageHtml() {
   const st = state.storage.status || {}; const objs = state.storage.objects || [];
@@ -2040,7 +2045,7 @@ async function loadSettings(silent = false) {
   }
 }
 function settingsSkeleton() {
-  return `<div class="page-enter"><div class="settings-grid">${'<div class="sk-box" style="height:220px"></div>'.repeat(4)}</div></div>`;
+  return `<div class="page-enter"><div class="settings-grid">${'<div class="sk-box" style="height:176px"></div>'.repeat(2)}<div class="sk-box" style="height:200px;grid-column:1/-1"></div>${'<div class="sk-box" style="height:176px"></div>'.repeat(2)}</div></div>`;
 }
 function settingsHtml() {
   const s = state.settings || {}; const hf = s.hf || {}; const auth = s.auth || {}; const sys = state.systemStatus || {};
@@ -2049,69 +2054,79 @@ function settingsHtml() {
   const lastMaint = sys.last_maintenance && sys.last_maintenance.at ? fmtRel(sys.last_maintenance.at) : '尚未执行';
   const cache = sys.response_cache || {};
   const cacheHits = Object.values(cache).reduce((a, x) => a + Number(x.hits || 0), 0);
-  const cacheMiss = Object.values(cache).reduce((a, x) => a + Number(x.misses || 0), 0);
+  const runtimeRows = [
+    row('应用版本', `流藏 StreamVault v${esc(s.version || '1.0.0')}`),
+    row('任务并发槽位', esc(s.max_workers ?? '—') + ' 个（直播录制不占普通槽位）'),
+    row('下载并发', esc(s.download_concurrency ?? '—') + ' 个连接'),
+    row('平台并发', esc(s.platform_concurrency ?? '—') + ' 个请求'),
+    row('默认画质', esc(s.default_quality || 'best')),
+    row('直播分段时长', esc(s.segment_seconds ?? '—') + ' 秒'),
+    row('单文件大小上限', Number(s.segment_max_mb || 0) > 0 ? esc(s.segment_max_mb) + ' MB' : '不限制（仅按时长分段）'),
+    row('订阅调度间隔', esc(s.scheduler_interval ?? '—') + ' 秒'),
+    row('连续运行时间', esc(uptime)),
+    row('内存 / 数据库', `${esc(sys.memory_rss_mb ?? '—')} MB · DB ${fmtBytes((sys.db_bytes || 0) + (sys.db_wal_bytes || 0))}`),
+    row('任务看门狗', esc(sys.task_stale_seconds ? `${Math.round(sys.task_stale_seconds / 60)} 分钟无心跳自动回收` : '已关闭')),
+    row('响应缓存', `命中 ${cacheHits} · 合并 ${Object.values(cache).reduce((a, x) => a + Number(x.coalesced || 0), 0)} 次并发`),
+    row('最近维护清理', esc(lastMaint)),
+  ].join('');
   return `
   <div class="settings-grid">
     <div class="settings-card card">
       <h3>${icon('sun')}外观与主题</h3>
-      <div class="setting-row"><div><div class="k">界面主题</div><div style="font-size:11.5px;color:var(--text-3);margin-top:2px">自动模式跟随系统</div></div>
-        <div class="segmented">
-          <button data-action="theme-set" data-theme-option="auto" class="${state.theme === 'auto' ? 'active' : ''}">自动</button>
-          <button data-action="theme-set" data-theme-option="light" class="${state.theme === 'light' ? 'active' : ''}">浅色</button>
-          <button data-action="theme-set" data-theme-option="dark" class="${state.theme === 'dark' ? 'active' : ''}">暗夜</button>
+      <div class="setting-rows">
+        <div class="setting-row"><div><div class="k">界面主题</div><div class="hint-line">自动模式跟随系统</div></div>
+          <div class="segmented">
+            <button data-action="theme-set" data-theme-option="auto" class="${state.theme === 'auto' ? 'active' : ''}">自动</button>
+            <button data-action="theme-set" data-theme-option="light" class="${state.theme === 'light' ? 'active' : ''}">浅色</button>
+            <button data-action="theme-set" data-theme-option="dark" class="${state.theme === 'dark' ? 'active' : ''}">暗夜</button>
+          </div>
         </div>
+        ${row('当前配色', resolveTheme() === 'dark' ? '暗夜 · 墨黑' : '高级白 · 墨白')}
+        ${row('界面密度', '紧凑模式 · 操作与配置优先')}
+        ${row('响应式布局', '电脑端侧边导航 · 移动端底部导航')}
+        ${row('骨架屏与动效', '已启用 · 遵循系统减弱动态效果设置')}
       </div>
-      ${row('响应式布局', '电脑端侧边导航 · 移动端底部导航')}
-      ${row('骨架屏与动效', '已启用 · 自动遵循系统减弱动态效果设置')}
-    </div>
-    <div class="settings-card card">
-      <h3>${icon('sliders')}运行参数</h3>
-      ${row('应用版本', `流藏 StreamVault v${esc(s.version || '1.0.0')}`)}
-      ${row('任务并发槽位', esc(s.max_workers ?? '—') + ' 个（直播录制不占普通槽位）')}
-      ${row('下载并发', esc(s.download_concurrency ?? '—') + ' 个连接')}
-      ${row('平台并发', esc(s.platform_concurrency ?? '—') + ' 个请求')}
-      ${row('默认画质', esc(s.default_quality || 'best'))}
-      ${row('直播分段时长', esc(s.segment_seconds ?? '—') + ' 秒')}
-      ${row('单文件大小上限', Number(s.segment_max_mb || 0) > 0 ? esc(s.segment_max_mb) + ' MB' : '不限制（仅按时长分段）')}
-      ${row('订阅调度间隔', esc(s.scheduler_interval ?? '—') + ' 秒')}
-      ${row('连续运行时间', esc(uptime))}
-      ${row('内存 / 数据库', `${esc(sys.memory_rss_mb ?? '—')} MB · DB ${fmtBytes((sys.db_bytes || 0) + (sys.db_wal_bytes || 0))}`)}
-      ${row('任务看门狗', esc(sys.task_stale_seconds ? `${Math.round(sys.task_stale_seconds / 60)} 分钟无心跳自动回收` : '已关闭'))}
-      ${row('响应缓存', `命中 ${cacheHits} · 合并 ${Object.values(cache).reduce((a, x) => a + Number(x.coalesced || 0), 0)} 次并发请求`)}
-      ${row('最近维护清理', esc(lastMaint))}
     </div>
     <div class="settings-card card">
       <h3>${icon('lock')}访问安全</h3>
-      ${row('密码访问', auth.enabled === false ? '<span class="badge outline">已关闭</span>' : '<span class="badge green">已启用</span>')}
-      ${row('当前密码', auth.password_is_default ? '<span class="badge warn">仍为默认密码</span>' : '<span class="badge green">已自定义</span>')}
-      ${row('会话有效期', esc(auth.session_days ?? s.auth_session_days ?? 7) + ' 天 · HttpOnly Cookie')}
-      ${row('存储方式', 'PBKDF2-HMAC-SHA256 加盐哈希，不保存明文')}
-      ${auth.password_is_default ? `<div class="notice warn" style="padding:8px 10px;font-size:11.5px">${icon('alertTriangle')}<div>当前仍在使用默认访问密码，建议立即修改。</div></div>` : ''}
-      <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-sm btn-soft" style="flex:1" data-action="change-password">${icon('key')}修改访问密码</button>${auth.enabled !== false ? `<button class="btn btn-sm" style="flex:1" data-action="logout">${icon('logout')}退出登录</button>` : ''}</div>
+      <div class="setting-rows">
+        ${row('密码访问', auth.enabled === false ? '<span class="badge outline">已关闭</span>' : '<span class="badge green">已启用</span>')}
+        ${row('当前密码', auth.password_is_default ? '<span class="badge warn">仍为默认密码</span>' : '<span class="badge green">已自定义</span>')}
+        ${row('会话有效期', esc(auth.session_days ?? s.auth_session_days ?? 7) + ' 天 · HttpOnly Cookie')}
+        ${row('存储方式', 'PBKDF2-HMAC-SHA256 加盐哈希')}
+      </div>
+      ${auth.password_is_default ? `<div class="notice warn compact" style="margin-top:6px">${icon('alertTriangle')}<div>当前仍在使用默认访问密码，建议立即修改。</div></div>` : ''}
+      <div class="settings-actions"><button class="btn btn-sm btn-soft" style="flex:1" data-action="change-password">${icon('key')}修改访问密码</button>${auth.enabled !== false ? `<button class="btn btn-sm" style="flex:1" data-action="logout">${icon('logout')}退出登录</button>` : ''}</div>
+    </div>
+    <div class="settings-card card span-2">
+      <h3>${icon('sliders')}运行参数</h3>
+      <div class="setting-rows two-col">${runtimeRows}</div>
     </div>
     <div class="settings-card card">
       <h3>${icon('shield')}Cookie 与身份策略</h3>
-      ${row('Cookie 模式', `<span class="badge blue">${esc(s.cookie_mode || 'guest_first')}</span>`)}
-      ${row('游客态优先', '普通采集、评论、直播与弹幕默认使用游客身份')}
-      ${row('登录态 Cookie', '仅按需启用，单独存储并可从「身份与风控」移除')}
-      ${row('身份列表', `${(s.identities || []).filter(i => i.exists).length} 个已建立身份`)}
-      <div style="margin-top:10px"><button class="btn btn-sm btn-soft btn-block" data-action="route-identity">${icon('shield')}管理身份与风控</button></div>
+      <div class="setting-rows">
+        ${row('Cookie 模式', `<span class="badge blue">${esc(s.cookie_mode || 'guest_first')}</span>`)}
+        ${row('游客态优先', '普通采集、评论、直播与弹幕默认使用游客身份')}
+        ${row('登录态 Cookie', '仅按需启用，单独存储并可从「身份与风控」移除')}
+        ${row('身份列表', `${(s.identities || []).filter(i => i.exists).length} 个已建立身份`)}
+      </div>
+      <div class="settings-actions"><button class="btn btn-sm btn-soft btn-block" data-action="route-identity">${icon('shield')}管理身份与风控</button></div>
     </div>
     <div class="settings-card card">
       <h3>${icon('cpu')}数据与依赖</h3>
-      ${row('数据目录', `<span style="font-family:var(--mono);font-size:11.5px">${esc(s.data_dir || '—')}</span>`)}
-      ${row('SQLite 数据库', 'data/streamkeeper.db（WAL 模式）')}
-      ${row('ffmpeg', s.ffmpeg_found ? `<span class="badge green">${esc(s.ffmpeg_bin || 'ffmpeg')} 可用</span>` : `<span class="badge red">${esc(s.ffmpeg_bin || 'ffmpeg')} 未找到</span>`)}
-      ${row('Hugging Face Bucket', hf.writable ? `<span class="badge green">已连接</span>` : `<span class="badge outline">未配置</span>`)}
-      ${row('订阅规则同步', s.rules_sync_url ? `<span style="font-family:var(--mono);font-size:11px">${esc(s.rules_sync_url)}</span>` : '未配置 STREAMKEEPER_RULES_SYNC_URL')}
-      <div style="margin-top:10px;display:flex;gap:6px"><button class="btn btn-sm btn-soft" style="flex:1" data-action="route-storage">${icon('cloud')}云存储</button><button class="btn btn-sm" style="flex:1" data-action="settings-refresh">${icon('refresh')}刷新</button></div>
+      <div class="setting-rows">
+        ${row('数据目录', `<span class="mono-val">${esc(s.data_dir || '—')}</span>`)}
+        ${row('SQLite 数据库', 'data/streamkeeper.db（WAL 模式）')}
+        ${row('ffmpeg', s.ffmpeg_found ? `<span class="badge green">${esc(s.ffmpeg_bin || 'ffmpeg')} 可用</span>` : `<span class="badge red">${esc(s.ffmpeg_bin || 'ffmpeg')} 未找到</span>`)}
+        ${row('Hugging Face Bucket', hf.writable ? `<span class="badge green">已连接</span>` : `<span class="badge outline">未配置</span>`)}
+        ${row('订阅规则同步', s.rules_sync_url ? `<span class="mono-val">${esc(s.rules_sync_url)}</span>` : '未配置 STREAMKEEPER_RULES_SYNC_URL')}
+      </div>
+      <div class="settings-actions"><button class="btn btn-sm btn-soft" style="flex:1" data-action="route-storage">${icon('cloud')}云存储</button><button class="btn btn-sm" style="flex:1" data-action="settings-refresh">${icon('refresh')}刷新</button></div>
     </div>
   </div>
-  <div class="card card-pad" style="margin-top:16px">
-    <div style="display:flex;gap:12px;align-items:flex-start">
-      <div class="empty-icon" style="width:42px;height:42px;border-radius:12px;background:var(--brand-grad);color:#fff;display:grid;place-items:center;flex:none">${icon('sparkles')}</div>
-      <div><div style="font-size:14px;font-weight:700;margin-bottom:3px">流藏 StreamVault</div><div style="font-size:12.5px;color:var(--text-3);line-height:1.7">模块化 Python 全栈采集工作台：平台 API / 签名 / 逆向 / 规则 / 工具严格分层，支持规则热更新、游客态优先、后台多任务、断点续传、直播多画质录制与分类弹幕、SQLite 归档与 Hugging Face Bucket 同步。</div></div>
-    </div>
+  <div class="card settings-about">
+    <div class="about-icon">${icon('sparkles')}</div>
+    <div><div class="about-title">流藏 StreamVault</div><div class="about-text">模块化 Python 全栈采集工作台：平台 API / 签名 / 逆向 / 规则 / 工具严格分层，支持规则热更新、游客态优先、后台多任务、断点续传、直播多画质录制与分类弹幕、SQLite 归档与 Hugging Face Bucket 同步。</div></div>
   </div>`;
 }
 
@@ -2148,7 +2163,7 @@ function openCollectModal(presetUrl = '') {
       </div>
       <div class="form-grid">
         <div class="field"><label>评论分页上限</label><input class="input" id="opt-commentpages" type="number" min="1" max="2000" value="20"></div>
-        <div class="field"><label>并发数（作品 / 回复）</label><div style="display:flex;gap:8px"><input class="input" id="opt-workconcurrency" type="number" min="1" max="6" value="2" title="作品并发"><input class="input" id="opt-replyconcurrency" type="number" min="1" max="6" value="2" title="回复并发"></div></div>
+        <div class="field"><label>并发数（作品 / 回复）</label><div class="concurrency-pair"><label class="mini-input"><span>作品</span><input class="input" id="opt-workconcurrency" type="number" min="1" max="6" value="2" title="作品并发"></label><label class="mini-input"><span>回复</span><input class="input" id="opt-replyconcurrency" type="number" min="1" max="6" value="2" title="回复并发"></label></div></div>
       </div>
       <div class="form-grid">
         <label class="switch-card"><input type="checkbox" id="opt-download" checked><span class="track"></span><div><div class="sc-title">保存作品文件</div><div class="sc-desc">视频 / 图文原图，支持 Range 断点续传</div></div></label>
@@ -2313,6 +2328,7 @@ document.addEventListener('click', async e => {
   }
   if (action === 'theme-toggle') { toggleTheme(); return; }
   if (action === 'collect-open') { openCollectModal(); return; }
+  if (action === 'quick-collect') { const qi = $('#quick-url'); openCollectModal(((qi && qi.value) || '').trim()); return; }
   if (action === 'open-more') { if (state.moreOpen) closeMoreSheet(); else openMoreSheet(); return; }
   if (action === 'close-more') { closeMoreSheet(); return; }
   if (action === 'more-route') { closeMoreSheet(); navigate(target.dataset.route); return; }
@@ -2332,12 +2348,16 @@ document.addEventListener('click', async e => {
     state.works.offset = state.works.items.length; await loadWorks(false, true); return;
   }
   if (action === 'works-refresh') { await loadWorks(true); return; }
+  if (action === 'works-clear') { state.works.search = ''; state.works.platform = ''; state.works.work_type = ''; await loadWorks(true); return; }
   if (action === 'work-tab') {
     if (state.workTab === target.dataset.tab) return;
     const body = document.querySelector('#work-drawer .drawer-body');
     state.workDrawerScroll = body ? body.scrollTop : 0;
     state.workTab = target.dataset.tab; renderWorkDrawer(false);
-    const nb = document.querySelector('#work-drawer .drawer-body'); if (nb) nb.scrollTop = 0;
+    const nb = document.querySelector('#work-drawer .drawer-body');
+    const tabs = nb && nb.querySelector('.drawer-tabs');
+    if (nb && tabs) nb.scrollTop = Math.max(0, tabs.getBoundingClientRect().top - nb.getBoundingClientRect().top);
+    else if (nb) nb.scrollTop = 0;
     return;
   }
   if (action === 'reply-toggle') {
@@ -2410,7 +2430,7 @@ document.addEventListener('click', async e => {
     state.live.discover = null;
     if (state.route === 'live' && !state.live.detailId) $('#page-root').innerHTML = '<div class="page-enter">' + liveHtml() + '</div>';
     try {
-      state.live.discover = await api('/api/live/discover?limit=6&refresh=true', { timeout: 45000 });
+      state.live.discover = await api('/api/live/discover?limit=8&refresh=true', { timeout: 45000 });
       state.live.discoverLoading = false;
     } catch (err) { state.live.discoverLoading = false; toast(err.message, 'error'); }
     if (state.route === 'live' && !state.live.detailId) $('#page-root').innerHTML = '<div class="page-enter">' + liveHtml() + '</div>';
@@ -2678,6 +2698,12 @@ document.addEventListener('input', e => {
 // 键盘：卡片回车打开、Esc 关闭更多面板
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && state.moreOpen) { closeMoreSheet(); return; }
+  if (e.key === 'Enter' && e.target && e.target.id === 'quick-url') {
+    e.preventDefault();
+    const qb = document.querySelector('[data-action="quick-collect"]');
+    if (qb) qb.click();
+    return;
+  }
   if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-action="open-work"], [data-action="open-task"], [data-action="rule-open"]') && e.target.tagName !== 'TEXTAREA') {
     e.target.click();
   }
@@ -2702,7 +2728,7 @@ function renderLogin(message = '') {
     <button class="icon-btn login-theme" id="login-theme" data-action="theme-toggle" aria-label="切换主题"></button>
     <div class="login-card">
       <div class="login-brand">
-        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/><circle cx="17.8" cy="17.6" r="1.8" fill="#fff" stroke="none"/></svg></div>
+        <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 14c2.4-5 4.8-5 7.2 0s4.8 5 8.6-1.6"/><circle cx="17.8" cy="17.6" r="1.8" fill="currentColor" stroke="none"/></svg></div>
         <div><div class="brand-name">流藏</div><div class="brand-sub">StreamVault</div></div>
       </div>
       <h1>欢迎回来</h1>
