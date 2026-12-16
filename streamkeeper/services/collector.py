@@ -79,11 +79,52 @@ class CollectService:
         if check and check["status"] in {"paused", "cancelled"}:
             raise asyncio.CancelledError()
 
-    def work_dir(self, platform: str, work_id: str) -> Path:
-        return self.settings.media_dir / platform / safe_filename(work_id, fallback="work", max_len=80)
+    @staticmethod
+    def author_dir_name(*, author_id: str = "", author_name: str = "", author_unique_id: str = "") -> str:
+        """按作者归档：优先使用「作者昵称_稳定ID」，避免同名冲突，同时保持目录可读。"""
+        name = safe_filename(author_name, fallback="", max_len=40) if str(author_name or "").strip() else ""
+        stable_raw = str(author_id or author_unique_id or "").strip()
+        stable = safe_filename(stable_raw, fallback="", max_len=32) if stable_raw else ""
+        if name and stable:
+            return name if stable.lower() in name.lower() else f"{name}_{stable}"
+        return name or stable or "unknown_author"
 
-    def metadata_path(self, platform: str, work_id: str) -> Path:
-        return self.settings.metadata_dir / platform / f"{safe_filename(work_id, fallback='work', max_len=80)}.json"
+    def work_dir(self, platform: str, work_id: str, *, author_id: str = "", author_name: str = "",
+                 author_unique_id: str = "") -> Path:
+        author_dir = self.author_dir_name(author_id=author_id, author_name=author_name, author_unique_id=author_unique_id)
+        return self.settings.media_dir / platform / author_dir / safe_filename(work_id, fallback="work", max_len=80)
+
+    def metadata_path(self, platform: str, work_id: str, *, author_id: str = "", author_name: str = "",
+                      author_unique_id: str = "") -> Path:
+        filename = f"{safe_filename(work_id, fallback='work', max_len=80)}.json"
+        if author_id or author_name or author_unique_id:
+            author_dir = self.author_dir_name(author_id=author_id, author_name=author_name, author_unique_id=author_unique_id)
+            return self.settings.metadata_dir / platform / author_dir / filename
+        # 兼容未提供作者信息的旧数据路径
+        return self.settings.metadata_dir / platform / filename
+
+    def metadata_path_for_work(self, work: dict[str, Any]) -> Path:
+        return self.metadata_path(
+            str(work.get("platform") or ""), str(work.get("work_id") or ""),
+            author_id=str(work.get("author_id") or ""), author_name=str(work.get("author_name") or ""),
+            author_unique_id=str(work.get("author_unique_id") or ""),
+        )
+
+    async def _resolve_work_dir(self, platform: str, work_id: str, work: dict[str, Any] | None = None) -> Path:
+        """已有作品沿用数据库中的 local_dir（兼容旧版平铺目录），新作品使用平台/作者/作品分层目录。"""
+        work = work if work is not None else (await self.db.get_work(platform, work_id) or {})
+        local = str(work.get("local_dir") or "").strip()
+        if local:
+            path = Path(local)
+            try:
+                path.resolve().relative_to(self.settings.media_dir.resolve())
+                return path
+            except Exception:
+                pass
+        return self.work_dir(
+            platform, work_id, author_id=str(work.get("author_id") or ""),
+            author_name=str(work.get("author_name") or ""), author_unique_id=str(work.get("author_unique_id") or ""),
+        )
 
     async def log(self, task_id: int | None, message: str, *, level: str = "info", data: dict[str, Any] | None = None) -> None:
         if task_id:
@@ -220,9 +261,16 @@ class CollectService:
         record = await adapter.fetch_work(type("T", (), {"platform": platform, "kind": "work", "target_id": work_id, "url": "", "extra": {}})())
         # 规范化作品 ID：快手短链 ID 与真实 photoId 不同，后续入库/评论/下载/元数据统一使用平台真实 ID
         work_id = str(record.work_id or work_id)
+        existing = await self.db.get_work(platform, work_id)
         work_dict = record.as_dict()
         pk = await self.db.upsert_work(work_dict, source=opts.get("source") or source)
-        work_dir = self.work_dir(platform, work_id)
+        if existing and str(existing.get("local_dir") or "").strip():
+            work_dir = await self._resolve_work_dir(platform, work_id, existing)
+        else:
+            work_dir = self.work_dir(
+                platform, work_id, author_id=record.author_id, author_name=record.author_name,
+                author_unique_id=record.author_unique_id,
+            )
         work_dir.mkdir(parents=True, exist_ok=True)
         await self.db.update_work(platform, work_id, local_dir=str(work_dir))
         await self.progress(task_id, progress_base + progress_span * 0.18, stage="work_saved", work_id=work_id)
@@ -276,7 +324,7 @@ class CollectService:
 
     async def _enqueue_work_downloads(self, platform: str, work_id: str, record: WorkRecord, opts: dict[str, Any], *, task_id: int | None = None) -> list[int]:
         adapter = self.rt.registry.get(platform)
-        work_dir = self.work_dir(platform, work_id)
+        work_dir = await self._resolve_work_dir(platform, work_id)
         media = record.media or {}
         jobs: list[int] = []
         if record.work_type == "video":
@@ -544,7 +592,7 @@ class CollectService:
 
     async def _enqueue_comment_media(self, platform: str, work_id: str, comments: list[CommentRecord], *, task_id: int | None = None) -> list[int]:
         jobs: list[int] = []
-        base_dir = self.work_dir(platform, work_id) / "comments"
+        base_dir = (await self._resolve_work_dir(platform, work_id)) / "comments"
         for c in comments:
             for idx, img in enumerate(c.images or []):
                 url = str((img or {}).get("url") or "") if isinstance(img, dict) else str(img)
@@ -581,7 +629,7 @@ class CollectService:
             "comments": [dict(c, replies=trees.get(c["comment_id"], [])) for c in roots],
             "stats": {"comments_total": len(comments), "roots": len(roots), "replies": len(comments) - len(roots)},
         }
-        path = self.metadata_path(platform, work_id)
+        path = self.metadata_path_for_work(work)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

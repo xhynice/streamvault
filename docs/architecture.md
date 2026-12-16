@@ -108,6 +108,13 @@
 
 主存储为 SQLite（WAL，`busy_timeout=30000`，外键开启），元数据同时导出 JSON，评论可导出 CSV。
 
+**本地归档目录**
+
+- 作品媒体：`data/media/{platform}/{作者昵称}_{作者稳定ID}/{work_id}/`，内含视频、`images/`、`cover.jpg`、`comments/` 等；无稳定 ID 时退化为作者昵称，无作者信息时使用 `unknown_author`。
+- 作品元数据：`data/metadata/{platform}/{作者昵称}_{作者稳定ID}/{work_id}.json`，与媒体目录同构。
+- 直播录制：`data/recordings/{platform}/{room_key}/{会话目录}/seg_*.ts`；`room_key` 是主播稳定标识，昵称保存在 `live_sessions.anchor_name`。
+- 兼容策略：`works.local_dir` 已存在时优先沿用，旧版 `media/{platform}/{work_id}/` 与 `metadata/{platform}/{work_id}.json` 不受影响；新作品采用平台/作者/作品分层目录。
+
 | 表 | 作用与关键约束 |
 | --- | --- |
 | `schema_meta` / `settings` | 结构版本、运行时设置键值 |

@@ -387,9 +387,9 @@ def create_app(settings: Settings | None = None, runtime: Runtime | None = None)
         for d in downloads:
             d.pop("headers", None)
         tree = await rt.db.comment_tree(platform, work_id, root_limit=12, root_offset=0, reply_limit=3)
+        metadata_file = rt.collector.metadata_path_for_work(work)
         return {"work": _clean_work(work), "assets": assets, "downloads": downloads, "comments": tree,
-                "metadata_file": str(rt.collector.metadata_path(platform, work_id)),
-                "metadata_exists": rt.collector.metadata_path(platform, work_id).exists()}
+                "metadata_file": str(metadata_file), "metadata_exists": metadata_file.exists()}
 
     @app.delete("/api/works/{platform}/{work_id}")
     async def delete_work(platform: str, work_id: str, request: Request):

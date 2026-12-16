@@ -102,7 +102,7 @@
 
 | 项目 | 方式 | 结果 |
 | --- | --- | --- |
-| 单元/集成测试 | `python -m pytest -q` | 29 passed |
+| 单元/集成测试 | `python -m pytest -q` | 30 passed |
 | 签名 | ABogus 固定时钟/随机稳定、URL 参数规范化、身份工具 | 通过 |
 | 限流 | 令牌桶 burst、节流等待、风控冷却、成功恢复 | 通过 |
 | 规则 | 热更新、持久化、恢复默认、远端同步、校验 | 通过 |
@@ -156,7 +156,7 @@
 ### 8.7 自动化测试
 
 - 新增 `tests/test_auth.py`（PBKDF2 校验、默认密码登录、token 签名/过期/篡改、改密轮换 secret 使旧会话失效、重启恢复、5 次失败锁定与 IP 隔离）；`tests/test_cache.py`（TTL 命中/过期、single-flight 8 并发只调用 1 次 loader、异常传播与清理）；`tests/test_rate_limit_state.py`（冷却期内 success 不清等级、export/import 状态恢复）；`tests/test_danmaku.py`（进房/心跳帧 envelope、feed 分类与 event_id、gift 连击乘数、stats 去重、watching）；`tests/test_monitor_migration.py`（旧 SQLite 无 kind 列自动迁移、创建 work 订阅、monitor_events 去重、collect_checkpoints 存取删、抖音 reflow URL 识别）。
-- `python -m pytest -q` → 29 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
+- `python -m pytest -q` → 30 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
 
 ## 9. 后续待办
 
@@ -164,3 +164,10 @@
 - 配置真实 Hugging Face 写权限令牌做一次真实上传/恢复验证（当前仅有 mock 测试；用户提供的 token 经验证为 CNB 访问凭证，HF whoami 返回 401）。
 - 持续观察抖音/快手页面结构与风控策略变化，优先通过规则 JSON 热更新端点/限额/能力位，再更新签名与协议模块。
 - 对直播长时间录制做 1 小时以上稳定性压测，观察分段轮转、磁盘占用与重连日志。
+
+## 9. 本地目录分层补充
+
+- 新作品落盘目录调整为 `media/{platform}/{作者昵称}_{稳定ID}/{work_id}/`，元数据同步调整为 `metadata/{platform}/{作者昵称}_{稳定ID}/{work_id}.json`。
+- 直播录制原本即按 `recordings/{platform}/{room_key}/{会话目录}/` 区分平台与主播稳定标识。
+- 已有作品优先沿用 `works.local_dir`，旧版平铺目录可继续读取/下载/导出，不会因升级丢失文件。
+- 新增 `test_work_dir_separates_platform_and_author` 覆盖同名作者不同 ID、跨平台隔离与无作者兜底；全量测试 30 passed。

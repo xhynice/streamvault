@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from streamkeeper.core.models import CommentRecord, WorkRecord
@@ -14,7 +15,7 @@ class FakeAdapter:
 
     async def fetch_work(self, target):
         return WorkRecord(platform="kuaishou", work_id="5259923052565676944", work_type="image",
-                          desc="图文作品", author_name="作者", cover_url="https://example.com/c.jpg",
+                          desc="图文作品", author_id="author_uid_1", author_name="作者", cover_url="https://example.com/c.jpg",
                           media={"images": [{"index": 0, "url": "https://example.com/1.jpg"}, {"index": 1, "url": "https://example.com/2.jpg"}]},
                           stats={"digg": 7, "comment": 2})
 
@@ -76,6 +77,21 @@ async def test_collect_work_canonicalizes_short_id_for_storage(db, settings):
     work = await db.get_work("kuaishou", "5259923052565676944")
     assert work and work["desc_text"] == "图文作品"
     assert work["local_dir"].endswith("5259923052565676944")
+    assert Path(work["local_dir"]).parent.name == "作者_author_uid_1"
+    assert Path(work["local_dir"]).parent.parent.name == "kuaishou"
     assert await db.get_work("kuaishou", "3xmy6jghjywn8dq") is None
-    meta = svc.metadata_path("kuaishou", result["work_id"])
+    meta = svc.metadata_path_for_work(work)
     assert meta.exists() and "5259923052565676944" in meta.read_text(encoding="utf-8")
+    assert meta.parent.name == "作者_author_uid_1"
+
+
+async def test_work_dir_separates_platform_and_author(db, settings):
+    adapter = FakeAdapter()
+    svc = await _service(db, settings, adapter)
+    d1 = svc.work_dir("douyin", "w1", author_id="u1", author_name="同名作者")
+    d2 = svc.work_dir("douyin", "w2", author_id="u2", author_name="同名作者")
+    d3 = svc.work_dir("kuaishou", "w1", author_id="u1", author_name="同名作者")
+    assert d1.parent != d2.parent and d1.parent.name == "同名作者_u1" and d2.parent.name == "同名作者_u2"
+    assert d3.parent.parent.name == "kuaishou" and d1.parent.parent.name == "douyin"
+    assert svc.author_dir_name(author_id="", author_name="仅昵称") == "仅昵称"
+    assert svc.author_dir_name(author_id="", author_name="") == "unknown_author"
