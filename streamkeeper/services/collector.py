@@ -89,25 +89,44 @@ class CollectService:
             return name if stable.lower() in name.lower() else f"{name}_{stable}"
         return name or stable or "unknown_author"
 
+    @staticmethod
+    def work_folder_name(work_id: str, title: str = "") -> str:
+        """作品目录名：文案标题摘要 + 作品 ID，既方便浏览又保证唯一与稳定。"""
+        wid = safe_filename(work_id, fallback="work", max_len=80)
+        raw_title = str(title or "")
+        if raw_title.strip():
+            raw_title = re.sub(r"[，。！？、；：,.!?;:#]+", " ", raw_title)
+        snippet = safe_filename(raw_title, fallback="", max_len=40) if raw_title.strip() else ""
+        return f"{snippet or '无标题'}_{wid}"
+
     def work_dir(self, platform: str, work_id: str, *, author_id: str = "", author_name: str = "",
-                 author_unique_id: str = "") -> Path:
+                 author_unique_id: str = "", title: str = "") -> Path:
         author_dir = self.author_dir_name(author_id=author_id, author_name=author_name, author_unique_id=author_unique_id)
-        return self.settings.media_dir / platform / author_dir / safe_filename(work_id, fallback="work", max_len=80)
+        return self.settings.media_dir / platform / author_dir / self.work_folder_name(work_id, title)
 
     def metadata_path(self, platform: str, work_id: str, *, author_id: str = "", author_name: str = "",
-                      author_unique_id: str = "") -> Path:
-        filename = f"{safe_filename(work_id, fallback='work', max_len=80)}.json"
+                      author_unique_id: str = "", title: str = "") -> Path:
+        filename = f"{self.work_folder_name(work_id, title)}.json"
         if author_id or author_name or author_unique_id:
             author_dir = self.author_dir_name(author_id=author_id, author_name=author_name, author_unique_id=author_unique_id)
             return self.settings.metadata_dir / platform / author_dir / filename
         # 兼容未提供作者信息的旧数据路径
-        return self.settings.metadata_dir / platform / filename
+        return self.settings.metadata_dir / platform / f"{safe_filename(work_id, fallback='work', max_len=80)}.json"
 
     def metadata_path_for_work(self, work: dict[str, Any]) -> Path:
+        # 元数据目录镜像作品实际落盘目录（兼容旧版平铺、作者分层以及带文案标题的新目录）
+        local = str(work.get("local_dir") or "").strip()
+        if local:
+            try:
+                rel = Path(local).resolve().relative_to(self.settings.media_dir.resolve())
+                return self.settings.metadata_dir / rel.parent / f"{rel.name}.json"
+            except Exception:
+                pass
         return self.metadata_path(
             str(work.get("platform") or ""), str(work.get("work_id") or ""),
             author_id=str(work.get("author_id") or ""), author_name=str(work.get("author_name") or ""),
             author_unique_id=str(work.get("author_unique_id") or ""),
+            title=str(work.get("desc_text") or work.get("title") or ""),
         )
 
     async def _resolve_work_dir(self, platform: str, work_id: str, work: dict[str, Any] | None = None) -> Path:
@@ -124,6 +143,7 @@ class CollectService:
         return self.work_dir(
             platform, work_id, author_id=str(work.get("author_id") or ""),
             author_name=str(work.get("author_name") or ""), author_unique_id=str(work.get("author_unique_id") or ""),
+            title=str(work.get("desc_text") or work.get("title") or ""),
         )
 
     async def log(self, task_id: int | None, message: str, *, level: str = "info", data: dict[str, Any] | None = None) -> None:
@@ -269,7 +289,7 @@ class CollectService:
         else:
             work_dir = self.work_dir(
                 platform, work_id, author_id=record.author_id, author_name=record.author_name,
-                author_unique_id=record.author_unique_id,
+                author_unique_id=record.author_unique_id, title=record.desc,
             )
         work_dir.mkdir(parents=True, exist_ok=True)
         await self.db.update_work(platform, work_id, local_dir=str(work_dir))

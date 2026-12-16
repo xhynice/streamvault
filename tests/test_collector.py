@@ -76,13 +76,14 @@ async def test_collect_work_canonicalizes_short_id_for_storage(db, settings):
     assert result["work_id"] == "5259923052565676944" and result["work_type"] == "image"
     work = await db.get_work("kuaishou", "5259923052565676944")
     assert work and work["desc_text"] == "图文作品"
-    assert work["local_dir"].endswith("5259923052565676944")
+    assert Path(work["local_dir"]).name == "图文作品_5259923052565676944"
     assert Path(work["local_dir"]).parent.name == "作者_author_uid_1"
     assert Path(work["local_dir"]).parent.parent.name == "kuaishou"
     assert await db.get_work("kuaishou", "3xmy6jghjywn8dq") is None
     meta = svc.metadata_path_for_work(work)
     assert meta.exists() and "5259923052565676944" in meta.read_text(encoding="utf-8")
     assert meta.parent.name == "作者_author_uid_1"
+    assert meta.stem == "图文作品_5259923052565676944"
 
 
 async def test_work_dir_separates_platform_and_author(db, settings):
@@ -95,3 +96,17 @@ async def test_work_dir_separates_platform_and_author(db, settings):
     assert d3.parent.parent.name == "kuaishou" and d1.parent.parent.name == "douyin"
     assert svc.author_dir_name(author_id="", author_name="仅昵称") == "仅昵称"
     assert svc.author_dir_name(author_id="", author_name="") == "unknown_author"
+
+
+def test_work_folder_name_uses_safe_title_and_stable_id(db, settings):
+    adapter = FakeAdapter()
+    import asyncio
+    svc = asyncio.run(_service(db, settings, adapter))
+    # 特殊字符/emoji/超长文案会被清理截断，但 ID 始终保留
+    folder = svc.work_folder_name("123456", "一个人搬家/牛逼: 蓝犀牛\n🔥 超长" + "文" * 60)
+    assert folder.endswith("_123456")
+    assert "/" not in folder and ":" not in folder and "🔥" not in folder
+    assert len(folder.rsplit("_", 1)[0]) <= 40
+    # 空文案回退「无标题」，不同作品 ID 永不碰撞
+    assert svc.work_folder_name("aweme_1", "") == "无标题_aweme_1"
+    assert svc.work_folder_name("aweme_1", "同一文案") != svc.work_folder_name("aweme_2", "同一文案")

@@ -67,7 +67,7 @@ cp .env.example .env      # 按需修改数据目录、端口、HF Bucket 等
 python -m streamkeeper    # 或安装为包后执行 streamkeeper
 ```
 
-打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/作品ID` 归档，例如 `media/kuaishou/舒克_3x.../5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克_3x.../5255982458694010725.json`；直播录制按 `recordings/平台/主播room_key/会话目录/seg_*.ts` 保存。旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，不会破坏已有文件。
+打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/文案摘要_作品ID` 归档，例如 `media/kuaishou/舒克_3x.../抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克_3x.../同目录名.json`；文案摘要最长 40 字、非法字符转空格、空文案回退 `无标题`，末尾始终保留作品 ID 防冲突；直播录制按 `recordings/平台/主播room_key/会话目录/seg_*.ts` 保存。旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，不会破坏已有文件。
 
 常用环境变量（均为 `STREAMKEEPER_` 前缀，完整见 `.env.example`）：
 
@@ -84,7 +84,7 @@ python -m streamkeeper    # 或安装为包后执行 streamkeeper
 
 ```bash
 pip install pytest pytest-asyncio
-python -m pytest -q                 # 30 个单元/集成测试
+python -m pytest -q                 # 31 个单元/集成测试
 python scripts/check_env.py         # 检查 Python、ffmpeg、Chromium、目录与端口
 python scripts/smoke_api.py --base http://127.0.0.1:8000 --password streamvault
 ```
@@ -181,7 +181,7 @@ STREAMKEEPER_HF_PUBLIC_BASE_URL=        # 可选：自定义公共访问前缀
 - **快手游客弹幕凭证**：曾以游客 `did` + 移动分享页 `byUser` 成功获取 `result=1`（含 `token / liveStreamId / webSocketAddresses`），确认游客 WS 入口可用；随后高频实测触发 IP 短窗频控 `result=2`（浏览器同样进入滑块），已实现自适应冷却/指数退避与风控事件记录，弹幕失败不阻塞直播录制。当前最终测试环境受该冷却影响，WS 端到端收包以协议单测与历史凭证样本验证。
 - **规则热更新**：`PUT /api/rules/douyin?replace=false` 修改 `limits.comment_page_size=33` 立即生效，`/api/rules` 来源变为 `api`；`POST /api/rules/douyin/reload` 恢复默认并回到 `builtin`。
 - **前端验收**：真实浏览器打开 `http://127.0.0.1:8011`，未登录展示全屏登录门；错误密码提示“访问密码不正确”；默认密码 `streamvault` 登录成功进入总览（顶部显示“游客态运行中 · 密码保护”，侧栏显示退出登录）；订阅页显示作品评论/账号作品两类订阅卡片与类型徽章；桌面/移动明暗主题截图与交互检查，移动端无横向溢出。凭证/安全接口用 curl 实测：匿名 `/api/auth/status` 200、受保护接口 401、错误密码 401、5 次失败锁定 429 + `Retry-After`、登录后 `/api/overview`、`/api/system/status` 200。
-- **自动化测试**：`python -m pytest -q` → `30 passed`（在原有 18 个基础上新增认证密码哈希/会话/锁定、缓存 single-flight、限流冷却状态持久化/冷却期保护、快手弹幕 protobuf 控制帧与分类解码、旧库 `subscriptions.kind` 迁移/监测事件去重/断点存取、抖音 reflow 直播链接识别）。
+- **自动化测试**：`python -m pytest -q` → `31 passed`（在原有 18 个基础上新增认证密码哈希/会话/锁定、缓存 single-flight、限流冷却状态持久化/冷却期保护、快手弹幕 protobuf 控制帧与分类解码、旧库 `subscriptions.kind` 迁移/监测事件去重/断点存取、抖音 reflow 直播链接识别）。
 
 完整实测过程、接口探测结论与偏差修正记录见 [docs/field-notes.md](docs/field-notes.md)。
 

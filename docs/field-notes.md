@@ -170,4 +170,4 @@
 - 新作品落盘目录调整为 `media/{platform}/{作者昵称}_{稳定ID}/{work_id}/`，元数据同步调整为 `metadata/{platform}/{作者昵称}_{稳定ID}/{work_id}.json`。
 - 直播录制原本即按 `recordings/{platform}/{room_key}/{会话目录}/` 区分平台与主播稳定标识。
 - 已有作品优先沿用 `works.local_dir`，旧版平铺目录可继续读取/下载/导出，不会因升级丢失文件。
-- 新增 `test_work_dir_separates_platform_and_author` 覆盖同名作者不同 ID、跨平台隔离与无作者兜底；全量测试 30 passed。
+- 新增 `test_work_dir_separates_platform_and_author` 覆盖同名作者不同 ID、跨平台隔离与无作者兜底；后追加作品目录名规则：`{文案摘要}_{work_id}`，标点转空格、emoji/路径非法字符清理、摘要限 40 字、空文案回退 `无标题`，元数据目录镜像媒体目录；`test_work_folder_name_uses_safe_title_and_stable_id` 覆盖碰撞与清理；全量测试 31 passed。
