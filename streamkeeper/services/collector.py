@@ -421,6 +421,10 @@ class CollectService:
         total_saved = 0
         reported_total = 0
         failed = False
+        incomplete_replies = 0
+        reply_limit_hit = False
+        roots_truncated = False
+        roots_exhausted = False
         pending_map: dict[str, dict[str, Any]] = {}
         reply_progress: dict[str, dict[str, Any]] = {}
         cp_lock = asyncio.Lock()
@@ -438,6 +442,7 @@ class CollectService:
                 reported_total = int(cp.get("reported_total") or 0)
                 pending_map = {str(k): dict(v) for k, v in (cp.get("pending") or {}).items() if isinstance(v, dict)}
                 reply_progress = {str(k): dict(v) for k, v in (cp.get("reply_progress") or {}).items() if isinstance(v, dict)}
+                roots_exhausted = bool(cp.get("roots_exhausted"))
                 await self.log(task_id, f"发现评论采集断点：已记录一级评论 {seen_count} 条、待续回复 {len(pending_map)} 个，继续采集")
 
         async def save_cp(*, complete: bool = False) -> None:
@@ -450,14 +455,27 @@ class CollectService:
                 state = {
                     "cursor": cursor, "page_num": page_num, "seen": seen_order[-1500:],
                     "seen_count": seen_count, "total_saved": total_saved, "reported_total": reported_total,
+                    "roots_exhausted": roots_exhausted,
                     "pending": pending_map,
                     "reply_progress": {rid: reply_progress[rid] for rid in pending_map if rid in reply_progress},
                     "complete": False,
                 }
                 await self.db.save_collect_checkpoint(platform, work_id, "comments", state)
 
+        last_hb = 0.0
+
+        async def touch_task() -> None:
+            """大体量评论/回复采集期间定期刷新任务心跳，避免长任务被看门狗误回收。"""
+            nonlocal last_hb
+            if not task_id:
+                return
+            now_m = time.monotonic()
+            if now_m - last_hb >= 5.0:
+                last_hb = now_m
+                await self.db.update_task(int(task_id), heartbeat_at=now_ts())
+
         async def fetch_root_replies(info: dict[str, Any]) -> None:
-            nonlocal failed, total_saved
+            nonlocal failed, total_saved, incomplete_replies, reply_limit_hit
             rid = str(info.get("comment_id") or "")
             reply_count = int(info.get("reply_count") or 0)
             if not rid:
@@ -471,9 +489,10 @@ class CollectService:
             got = int(prog.get("got") or 0)
             finished = False
             rp_pages = 0
-            while got < limit and rp_pages < 200:
+            while got < limit and rp_pages < 200 and not finished:
                 rp_pages += 1
                 await self._check_pause(task_id)
+                await touch_task()
                 try:
                     rp = await adapter.fetch_comment_page(work_id, r_cursor, root_comment_id=rid)
                 except asyncio.CancelledError:
@@ -503,20 +522,38 @@ class CollectService:
                 if enqueue_media:
                     media_jobs.extend(await self._enqueue_comment_media(platform, work_id, replies, task_id=task_id))
                 got += len(replies)
-                reply_progress[rid] = {"cursor": r_cursor, "got": got}
+                next_cursor = r_cursor
                 if got >= limit:
                     finished = True
                 elif not rp.has_more or not rp.next_cursor or rp.next_cursor == r_cursor:
                     finished = True
                 else:
-                    r_cursor = rp.next_cursor
+                    next_cursor = rp.next_cursor
+                # 先推进游标再落盘，断点恢复时不会重复拉取同一页导致 got 虚高
+                r_cursor = next_cursor
+                reply_progress[rid] = {"cursor": next_cursor, "got": got}
                 await save_cp()
-            if finished or got >= limit:
+            shortfall = got < reply_count
+            if shortfall and reply_count > max_replies and got >= max_replies:
+                # 用户配置的回复上限截断：记录为部分采集，但不再挂起该根评论
+                reply_limit_hit = True
+                pending_map.pop(rid, None)
+                reply_progress.pop(rid, None)
+                if not quiet:
+                    await self.log(task_id, f"  └ 评论 {rid} 二级回复已达上限 {got}/{reply_count}")
+            elif shortfall:
+                # 平台声明有多条回复但接口已明确结束（可能已删除/隐藏）：记录不足并结束该根评论，避免同轮/断点无限重试
+                incomplete_replies += 1
+                pending_map.pop(rid, None)
+                reply_progress.pop(rid, None)
+                if not quiet:
+                    await self.log(task_id, f"  └ 评论 {rid} 二级回复不足 {got}/{reply_count}（平台已无更多返回，标记部分采集）", level="warn")
+            elif finished or got >= limit:
                 pending_map.pop(rid, None)
                 reply_progress.pop(rid, None)
                 if not quiet:
                     await self.log(task_id, f"  └ 评论 {rid} 二级回复已完成 {got}/{reply_count}")
-                await save_cp()
+            await save_cp()
 
         async def process_pending() -> None:
             if not pending_map:
@@ -544,42 +581,65 @@ class CollectService:
         try:
             if pending_map:
                 await process_pending()
-            while page_num < max_pages and seen_count < max_comments:
+            dup_pages = 0
+            while not roots_exhausted and page_num < max_pages and seen_count < max_comments:
                 page_num += 1
                 await self._check_pause(task_id)
+                await touch_task()
                 page = await adapter.fetch_comment_page(work_id, cursor)
                 reported_total = max(reported_total, int(page.total or 0))
                 roots = [c for c in (page.items or []) if c.level == 1]
                 if not roots:
+                    roots_exhausted = True
+                    await save_cp()
                     break
                 fresh = [c for c in roots if c.comment_id not in seen_roots]
                 if not fresh:
-                    # 某些账号游标可能重复返回同页，避免死循环
+                    # 游标偶发重复返回已见页：若平台仍给出新的后续游标则跳过去重，否则视为走完，避免死循环或漏页
+                    if page.has_more and page.next_cursor and page.next_cursor != cursor and dup_pages < 3:
+                        dup_pages += 1
+                        cursor = page.next_cursor
+                        await save_cp()
+                        continue
+                    roots_exhausted = True
+                    await save_cp()
                     break
+                dup_pages = 0
                 room_left = max(0, max_comments - seen_count)
+                page_cut = len(fresh) > room_left
+                if page_cut:
+                    roots_truncated = True
                 batch = fresh[:room_left]
                 if not batch:
+                    roots_truncated = True
+                    await save_cp()
                     break
+                total_saved += await self.db.upsert_comments(platform, work_id, [c.as_dict() for c in batch])
+                if enqueue_media:
+                    media_jobs.extend(await self._enqueue_comment_media(platform, work_id, batch, task_id=task_id))
                 for c in batch:
                     seen_roots.add(c.comment_id)
                     seen_order.append(c.comment_id)
                     seen_count += 1
-                total_saved += await self.db.upsert_comments(platform, work_id, [c.as_dict() for c in batch])
-                if enqueue_media:
-                    media_jobs.extend(await self._enqueue_comment_media(platform, work_id, batch, task_id=task_id))
                 if include_replies and max_replies > 0:
                     for c in batch:
                         if c.reply_count > 0 and c.comment_id not in pending_map:
                             pending_map[c.comment_id] = {"comment_id": c.comment_id, "reply_count": int(c.reply_count or 0)}
+                # 在进入耗时的回复采集前，先把下一页游标/本页已见根评论/结束标记持久化，保证中断后续采不漏页。
+                # 若本页只装下了部分根评论（max_comments 截断），游标必须停留在本页，调大上限续采时才能取回本页剩余根评论。
+                if page_cut:
+                    pass
+                elif page.has_more and page.next_cursor and page.next_cursor != cursor:
+                    cursor = page.next_cursor
+                else:
+                    roots_exhausted = True
                 await save_cp()
                 if not quiet:
                     await self.log(task_id, f"评论第 {page_num} 页：一级评论 {len(batch)} 条（累计 {seen_count}/{reported_total or '?'}，待处理回复根评论 {len(pending_map)}）")
                 if pending_map:
                     await process_pending()
-                if not page.has_more or not page.next_cursor or page.next_cursor == cursor:
-                    break
-                cursor = page.next_cursor
-                await save_cp()
+            if not roots_exhausted and (page_num >= max_pages or seen_count >= max_comments):
+                roots_truncated = True
         except asyncio.CancelledError:
             await save_cp()
             raise
@@ -592,23 +652,42 @@ class CollectService:
             await self.db.update_work(platform, work_id, comments_status=status)
             await save_cp()
             raise PlatformError("评论接口未返回可解析的数据，可能触发平台风控或页面改版", code="COMMENTS_EMPTY")
-        if pending_map or failed:
+        # 以数据库实际唯一评论数为准，避免 upsert 重复 ID 导致计数虚高
+        total_saved = int(await self.db.scalar(
+            "SELECT COUNT(*) FROM comments WHERE platform=? AND work_id=?", (platform, work_id), default=0) or 0)
+        partial_reasons: list[str] = []
+        if pending_map:
+            partial_reasons.append(f"待续回复 {len(pending_map)} 个")
+        if failed:
+            partial_reasons.append("部分回复拉取失败")
+        if roots_truncated:
+            partial_reasons.append("一级评论达到页数/数量上限")
+        if reply_limit_hit:
+            partial_reasons.append("部分回复达到单根回复上限")
+        if incomplete_replies:
+            partial_reasons.append(f"{incomplete_replies} 个根评论回复返回不足")
+        if not roots_exhausted and not roots_truncated:
+            partial_reasons.append("一级评论分页未确认走完")
+        # 平台 total 在抖音等平台包含二级回复，不能直接与一级评论数比较；以分页是否走完为准
+        if partial_reasons:
             status = "partial"
             await self.db.update_work(platform, work_id, comments_status=status)
-            await save_cp()
-        elif seen_count < reported_total:
-            status = "partial"
-            await self.db.update_work(platform, work_id, comments_status=status)
-            await save_cp(complete=True)
+            # 只有存在可续采状态（待续回复/失败/分页未走完）时才保留断点；纯粹的回复数量不足属于平台侧终态
+            resumable = bool(pending_map or failed or roots_truncated or not roots_exhausted)
+            await save_cp(complete=not resumable)
+            if not quiet:
+                await self.log(task_id, f"评论部分完成：一级 {seen_count} 条，入库 {total_saved} 条（{ '；'.join(partial_reasons) }）", level="warn")
         else:
             status = "completed"
             await self.db.update_work(platform, work_id, comments_status=status)
             await save_cp(complete=True)
-        if not quiet:
-            await self.log(task_id, f"评论采集完成：一级 {seen_count} 条，入库 {total_saved} 条（平台总数 {reported_total}），状态 {status}")
+            if not quiet:
+                await self.log(task_id, f"评论采集完成：一级 {seen_count} 条，入库 {total_saved} 条（平台标记总数 {reported_total}）")
         self.bus.publish("comments.collected", task_id=task_id, platform=platform, work_id=work_id,
                          roots=seen_count, saved=total_saved, total=reported_total, status=status)
-        return {"count": total_saved, "roots": seen_count, "total": reported_total, "status": status, "_job_ids": media_jobs}
+        return {"count": total_saved, "roots": seen_count, "total": reported_total, "status": status,
+                "partial_reasons": partial_reasons, "incomplete_replies": incomplete_replies,
+                "truncated": bool(roots_truncated or reply_limit_hit), "_job_ids": media_jobs}
 
     async def _enqueue_comment_media(self, platform: str, work_id: str, comments: list[CommentRecord], *, task_id: int | None = None) -> list[int]:
         jobs: list[int] = []

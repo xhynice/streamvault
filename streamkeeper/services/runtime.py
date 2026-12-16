@@ -249,7 +249,7 @@ class Runtime:
             if self.downloader:
                 await self.downloader.cancel_task_jobs(task_id, pause=(action == "pause"))
             # 如果该任务正在直播录制，停止对应会话
-            if self.live and action in {"cancel", "stop_live"} or action == "pause":
+            if self.live and (action in {"cancel", "stop_live"} or action == "pause"):
                 sessions = await self.db.list_live_sessions(active_only=True, limit=50)
                 for s in sessions:
                     if s.get("task_id") and int(s["task_id"]) == task_id:

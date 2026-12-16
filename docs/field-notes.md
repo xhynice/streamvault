@@ -102,7 +102,7 @@
 
 | 项目 | 方式 | 结果 |
 | --- | --- | --- |
-| 单元/集成测试 | `python -m pytest -q` | 30 passed |
+| 单元/集成测试 | `python -m pytest -q` | 37 passed |
 | 签名 | ABogus 固定时钟/随机稳定、URL 参数规范化、身份工具 | 通过 |
 | 限流 | 令牌桶 burst、节流等待、风控冷却、成功恢复 | 通过 |
 | 规则 | 热更新、持久化、恢复默认、远端同步、校验 | 通过 |
@@ -156,7 +156,7 @@
 ### 8.7 自动化测试
 
 - 新增 `tests/test_auth.py`（PBKDF2 校验、默认密码登录、token 签名/过期/篡改、改密轮换 secret 使旧会话失效、重启恢复、5 次失败锁定与 IP 隔离）；`tests/test_cache.py`（TTL 命中/过期、single-flight 8 并发只调用 1 次 loader、异常传播与清理）；`tests/test_rate_limit_state.py`（冷却期内 success 不清等级、export/import 状态恢复）；`tests/test_danmaku.py`（进房/心跳帧 envelope、feed 分类与 event_id、gift 连击乘数、stats 去重、watching）；`tests/test_monitor_migration.py`（旧 SQLite 无 kind 列自动迁移、创建 work 订阅、monitor_events 去重、collect_checkpoints 存取删、抖音 reflow URL 识别）。
-- `python -m pytest -q` → 30 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
+- `python -m pytest -q` → 30 passed（当轮）；后续补充评论边界测试见第 10 节，当前全量 37 passed；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper` 通过。
 
 ## 9. 后续待办
 
@@ -167,7 +167,50 @@
 
 ## 9. 本地目录分层补充
 
-- 新作品落盘目录调整为 `media/{platform}/{作者昵称}_{稳定ID}/{work_id}/`，元数据同步调整为 `metadata/{platform}/{作者昵称}_{稳定ID}/{work_id}.json`。
+- 新作品落盘目录调整为 `media/{platform}/{作者昵称}_{稳定ID}/{文案摘要}_{work_id}/`，元数据同步调整为 `metadata/{platform}/{作者昵称}_{稳定ID}/{文案摘要}_{work_id}.json`。
 - 直播录制原本即按 `recordings/{platform}/{room_key}/{会话目录}/` 区分平台与主播稳定标识。
 - 已有作品优先沿用 `works.local_dir`，旧版平铺目录可继续读取/下载/导出，不会因升级丢失文件。
 - 新增 `test_work_dir_separates_platform_and_author` 覆盖同名作者不同 ID、跨平台隔离与无作者兜底；后追加作品目录名规则：`{文案摘要}_{work_id}`，标点转空格、emoji/路径非法字符清理、摘要限 40 字、空文案回退 `无标题`，元数据目录镜像媒体目录；`test_work_folder_name_uses_safe_title_and_stable_id` 覆盖碰撞与清理；全量测试 31 passed。
+
+## 10. 全面实测 QA 轮：采集/订阅/直播/大批量与边界修复（2026-12-16 08:00–08:55 CST）
+
+测试环境使用全新数据目录 `/tmp/sv_qa2` 与端口 `8012`（前一轮 `/tmp/sv_qa` 的采集/下载/直播录制数据保留），每轮修改后重启进程验证持久化与自动恢复。
+
+### 10.1 真实作品与评论复测
+
+- 抖音视频 `https://v.douyin.com/wJEkLbKg-Ug/`（`7718642300533259962`）：约 12 秒完成，视频+封面 2/2 下载；评论 12 一级 + 10 回复 = 22 条，平台 total=22，修复后 `comments.status=completed`、`partial_reasons=[]`。
+- 抖音图文 `https://v.douyin.com/MJ_Uy6BjG6U/`（`7718782337811700211`）：平台 total 实测在 79/80 间变化且包含二级回复；实际入库 20 一级 + 44 回复 = 64 条。根评论 `7719405098073359167` 声明 `reply_count=1`，但接口直接返回无更多回复。初次实现误判 `partial` 且同一轮重复处理该根评论；修复后重跑结果 `{count:64, roots:20, total:80, status:"partial", partial_reasons:["1 个根评论回复返回不足"], incomplete_replies:1, truncated:false}`，日志仅一次“二级回复不足 0/1”，SQLite `collect_checkpoints` 无残留；重复采集幂等仍为 64 条。
+- 快手图文 `https://v.kuaishou.com/JohLVSZp`（`5255982458694010725`，作者 `舒克（收藏家）`）：8 图 + 封面下载 9/9，评论 6 条 completed；媒体目录 `media/kuaishou/舒克收藏家_4759727276/抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725`。
+- 快手真实账号 `https://v.kuaishou.com/Jni2pYcb`（页面/作者资料在 `艾酪尤!` 与 `小笼包^` 间变化，`author_id=860335960`，22,419 粉丝/88 作品）：`max_works=15, work_concurrency=4, download=false, include_comments=false` 任务 completed 15/15、0 失败、约 11 秒；未触发额外风控。
+
+### 10.2 三类订阅与调度器
+
+- 三类订阅首次基线均成功：user 检查 15 条作品 `new_count=0`；work 检查 6 条一级评论基线；live 订阅抖音 `https://live.douyin.com/262145228438` 首次检测在播 `live_started`（`new_count=1`，`created_task=null`，`auto_record=false`），重复检查 `new_count=0, events=[]`。
+- 模拟账号新增作品（删除 `subscription_works` 一条）：检查 `new_count=1`，写入 `work:5190680268736048421` 事件并自动创建 collect 子任务 #9；子任务 completed，作品以 `小笼包_860335960/..._5190680268736048421` 入库，按订阅选项不采评论/不下载。
+- 模拟新增一级评论（移除 `last_cursor.seen` 第一个/最新 ID）：检查 `new_count=1, saved=1`，写入 `comment:1204179786658` 事件并更新游标。注意若移除的是游标末尾的“旧评论”，由于按平台顺序遇到首个已见根评论即停止（只关注最新增量），不会被识别为新增，这是预期性能策略。
+- 模拟下播（离线房间 `3xmvqgfihanjr6k` 设置旧游标 `live=true`）：检查返回 `live=false`，写入 `live_stopped` 事件。
+- 将 `last_checked_at` 调旧后等待一个调度周期：调度器自动创建 `subscription_run` 任务 #11/#12（`trigger=schedule`），无需手动触发且无重复排队；到期判定与 `active` 去重正常工作。
+
+### 10.3 真实直播录制、画质与弹幕
+
+- 抖音房间 `262145228438`（农村人，标题“老百姓的好日子来了”）：`SD1` 约 18 秒 4 段约 2.32MB，弹幕 17 条（chat=11, notice=1, stats=5）；`FULL_HD1` 约 10 秒 2 段共 7,640,132 字节、弹幕 16 条；日志文案为“开始录制：老百姓的好日子来了 | 画质 超清（FULL_HD1/hls）| 分段 10s / 不限制单文件大小”，停止后会话 stopped。之前空标题会覆盖已有会话标题的问题已修复为 `room.title or session.title`。
+- 快手真实在播房间 `3xzbrf7vijigxuk`（暗区雨嫣（虚拟），`room_id=uTsJA8GT9eo`）：`STANDARD` 16 秒 3 段约 2.15MB；游客 `byUser` 返回 `result=2` 频控、弹幕 0 条，录制正常完成、停止正常；不继续频繁触发以免延长 IP 冷却。
+- 订阅 live 自动录制（`/tmp/sv_qa` 旧一轮代码）：检查在播后创建 live_record 任务并录出 4 段约 2.09MB，随后自动检测下播，会话 `offline`、事件 `live_started`；首次创建日志误打印“仍在播补建”已改为“已创建直播录制任务 #N”，仅 `was_live is True` 才补建。
+
+### 10.4 大批量合成压测与断点/边界修复
+
+- 评论压测（`/tmp/sv_load_test.py` 临时脚本，FakeAdapter + 真实 SQLite/CollectService）：500 根评论 × 12 条回复 = 6,500 条，回复每页 10 条、并发 6、含表情/贴纸/图片入队，耗时 1.59 秒，状态 completed、`result.count = DB COUNT(*) = 6500`、59 个评论媒体入队。
+- 断点压测：15 根评论（每页 5）× 每根 30 回复（每页 10）；在 `r0` 回复页 `c:10` 注入 CancelledError。取消后断点为 `cursor=p:5, seen=5, pending=r0..r4, roots_exhausted=False, r0.reply_progress={cursor:"c:10", got:10}`，库内 25 条；恢复后只请求根评论 `p:5`、`r0` 从 `c:10` 继续（未重拉 `c:0`），最终 465 条 completed。
+- 账号批量压测：500 作品并发 6、不下载、不采评论，耗时 1.56 秒，DB 500 条、0 失败、断点清理。
+- 压测与真实复测暴露并修复的 bug：
+  1. 回复分页循环未把 `finished` 纳入 while 条件：当接口 `has_more=false` 或 `next_cursor` 不再前进时仍重复请求同一页，`got` 随重复条数虚高，可能把短缺回复误判完整。修复为 `while got < limit and rp_pages < 200 and not finished`，并新增测试覆盖“声明 5 条只返回 2 条”终态 partial。
+  2. 评论完成判定曾用平台 total（抖音含回复）与一级 seen 数比较导致误判 partial；改为以根评论分页是否走完 + 是否有待续回复/失败/截断为准，入库总数取 SQLite `COUNT(*)`；结果新增 `partial_reasons/incomplete_replies/truncated`。
+  3. 平台侧回复短缺根评论被重复调度：弹出 pending 并记 `incomplete_replies`，如无其他可续状态则删除断点不再重试；用户上限触发的 `reply_limit_hit` 单独标记 `truncated`。
+  4. 断点保存顺序错误：根评论页在进入耗时回复采集前未推进游标，取消恢复后会以旧游标重取已见页并因 fresh 为空误判走完、漏掉后续根页。改为持久化 `cursor(下一页)+seen+roots_exhausted+pending` 后再处理回复，恢复优先处理 pending 再继续下一页；重复返回已见页且带新游标时有限跳过而不是死循环。
+  5. 回复检查点 `reply_progress.cursor` 比实际已拉页滞后一页，恢复重拉旧页导致 got 虚高；改为先算 next_cursor 再落盘。
+  6. 最后一页在 `max_comments` 只截取前 N 条根评论时，原逻辑把 `roots_exhausted` 置真且游标停在本页末尾，调大上限续采也无法取回本页剩余根评论；改为 `page_cut` 时保留当前页游标、不置结束标记，复测 `max_comments=2 → 10` 从同页补回 3 条完成 5 条。
+  7. `httpx/httpcore` INFO 日志会打印每个签名请求完整 URL，长直播/大批量时日志膨胀；在应用日志初始化中设为 WARNING。
+  8. 评论长任务在大量回复处理期间没有任务心跳更新，可能被看门狗视作心跳超时；新增每 5 秒节流 `touch_task()` 更新 `tasks.heartbeat_at`（下载等待与直播录制已有各自心跳）。
+  9. 快手直播房间标题/主播名 fallback 增加 `stream.title/item.title/author.nickname`；直播会话更新用 `room.title or session.title` 防止空标题覆盖，录制日志标题使用 `room.title or room.anchor_name or room_key`。
+  10. 前端作品抽屉评论页增加 `comments_status` 徽章（已完成/部分完成/采集失败/采集中）与 partial/failed 说明提示，避免用户误以为评论已完整。
+- 新增自动化测试（`tests/test_collector.py`）：total 含回复且 DB 唯一计数一致、回复短缺终态无断点且重复运行幂等、用户回复上限截断非可续、页截断保留游标并在调大上限后续采、回复中途取消恢复不漏根评论页且不重拉旧回复页、空评论 completed。全量 `python -m pytest -q` → **37 passed**；`python -m compileall -q streamkeeper`、`node --check streamkeeper/static/assets/app.js` 通过。

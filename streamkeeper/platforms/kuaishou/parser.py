@@ -434,7 +434,7 @@ def normalize_live_item(item: dict[str, Any], room_key: str, rules: dict[str, An
         stream = item["liveStream"]
         author = item.get("author") if isinstance(item.get("author"), dict) else (stream.get("user") or {})
         stream_id = str(stream.get("id") or item.get("liveStreamId") or "")
-        caption = str(stream.get("caption") or item.get("caption") or "")
+        caption = str(stream.get("caption") or stream.get("title") or item.get("caption") or item.get("title") or "")
         cover = _first_url(stream.get("poster") or item.get("poster") or stream.get("coverUrl") or item.get("cover"))
         like_count = to_int(stream.get("likeUserCount") or stream.get("likeCount") or item.get("likeCount"))
         watching = item.get("currentWatching") or item.get("watchingCount") or ""
@@ -461,7 +461,7 @@ def normalize_live_item(item: dict[str, Any], room_key: str, rules: dict[str, An
     anchor_id = str(author.get("id") or author.get("user_id") or author.get("originUserId") or room_key)
     return LiveRoomRecord(
         platform="kuaishou", room_key=str(room_key), room_id=stream_id, title=caption,
-        anchor_id=anchor_id, anchor_name=str(author.get("name") or author.get("user_name") or "快手主播"),
+        anchor_id=anchor_id, anchor_name=str(author.get("name") or author.get("user_name") or author.get("nickname") or "快手主播"),
         anchor_avatar=_first_url(author.get("avatar") or author.get("headurl") or author.get("headurls")),
         cover_url=cover, is_live=is_live, status="live" if is_live else "offline",
         online_count=online, like_count=like_count, total_viewers=f"{watching} 人观看" if watching else "",

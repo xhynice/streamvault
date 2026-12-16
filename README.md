@@ -67,7 +67,7 @@ cp .env.example .env      # 按需修改数据目录、端口、HF Bucket 等
 python -m streamkeeper    # 或安装为包后执行 streamkeeper
 ```
 
-打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/文案摘要_作品ID` 归档，例如 `media/kuaishou/舒克_3x.../抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克_3x.../同目录名.json`；文案摘要最长 40 字、非法字符转空格、空文案回退 `无标题`，末尾始终保留作品 ID 防冲突；直播录制按 `recordings/平台/主播room_key/会话目录/seg_*.ts` 保存。旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，不会破坏已有文件。
+打开 <http://127.0.0.1:8000>，首次使用默认访问密码 `streamvault` 登录，登录后请立即在「设置 → 访问安全」修改。默认数据目录 `./data`（SQLite `streamkeeper.db`、`media/`、`metadata/`、`recordings/`、`exports/`、`logs/`、`tmp/`）。作品媒体与元数据按 `平台/作者_稳定ID/文案摘要_作品ID` 归档，例如 `media/kuaishou/舒克收藏家_4759727276/抽象一下 没想到吧 满级人类 请求官方给我点流量_5255982458694010725/images/01.webp`、`metadata/kuaishou/舒克收藏家_4759727276/同目录名.json`；文案摘要最长 40 字、非法字符转空格、空文案回退 `无标题`，末尾始终保留作品 ID 防冲突；直播录制按 `recordings/平台/主播room_key/会话目录/seg_*.ts` 保存。旧版平铺目录中已入库的作品继续沿用数据库里的 `local_dir`，不会破坏已有文件。
 
 常用环境变量（均为 `STREAMKEEPER_` 前缀，完整见 `.env.example`）：
 
@@ -84,7 +84,7 @@ python -m streamkeeper    # 或安装为包后执行 streamkeeper
 
 ```bash
 pip install pytest pytest-asyncio
-python -m pytest -q                 # 31 个单元/集成测试
+python -m pytest -q                 # 37 个单元/集成测试
 python scripts/check_env.py         # 检查 Python、ffmpeg、Chromium、目录与端口
 python scripts/smoke_api.py --base http://127.0.0.1:8000 --password streamvault
 ```
@@ -93,7 +93,7 @@ python scripts/smoke_api.py --base http://127.0.0.1:8000 --password streamvault
 
 - **登录门**：全屏密码登录（明暗主题切换、错误提示、提交 loading）；登录后侧栏底部可退出登录，设置页可修改访问密码。
 - **总览**：统计卡片、最近作品、最近任务、直播会话与风控事件，SSE 实时刷新；显示密码保护状态。
-- **作品库**：按平台/类型/下载状态筛选、搜索、分页；卡片展示平台、类型、画质/时长、作者、点赞与评论数。作品抽屉含媒体资产预览、下载队列控制、评论一二级展开、补充评论、JSON/CSV 导出与删除；采集弹窗支持评论分页、作品并发、回复并发、大评论量上限与断点续采。
+- **作品库**：按平台/类型/下载状态筛选、搜索、分页；卡片展示平台、类型、画质/时长、作者、点赞与评论数。作品抽屉含媒体资产预览、下载队列控制、评论一二级展开、评论完成/部分完成/失败状态徽章与说明、补充评论、JSON/CSV 导出与删除；采集弹窗支持评论分页、作品并发、回复并发、大评论量上限与断点续采。
 - **直播**：直播推荐卡片与开录弹窗（画质档位、录制、弹幕、分类、分段时长、单文件大小上限 MB）；录制会话列表支持“活跃/全部”，详情页含片段列表、转封装 MP4 预览、下载、统计、实时弹幕分类筛选与搜索。
 - **任务中心**：任务列表、任务抽屉（进度、日志、结果 JSON、暂停/恢复/取消/重试、关联直播入口）。
 - **订阅监测**：自动识别账号主页 / 单条作品 / 直播间三类链接；新建/编辑/启停/立即检查/删除，展示类型徽章、新增作品/评论/开播事件、最近监测事件与上次检查结果。
@@ -181,7 +181,11 @@ STREAMKEEPER_HF_PUBLIC_BASE_URL=        # 可选：自定义公共访问前缀
 - **快手游客弹幕凭证**：曾以游客 `did` + 移动分享页 `byUser` 成功获取 `result=1`（含 `token / liveStreamId / webSocketAddresses`），确认游客 WS 入口可用；随后高频实测触发 IP 短窗频控 `result=2`（浏览器同样进入滑块），已实现自适应冷却/指数退避与风控事件记录，弹幕失败不阻塞直播录制。当前最终测试环境受该冷却影响，WS 端到端收包以协议单测与历史凭证样本验证。
 - **规则热更新**：`PUT /api/rules/douyin?replace=false` 修改 `limits.comment_page_size=33` 立即生效，`/api/rules` 来源变为 `api`；`POST /api/rules/douyin/reload` 恢复默认并回到 `builtin`。
 - **前端验收**：真实浏览器打开 `http://127.0.0.1:8011`，未登录展示全屏登录门；错误密码提示“访问密码不正确”；默认密码 `streamvault` 登录成功进入总览（顶部显示“游客态运行中 · 密码保护”，侧栏显示退出登录）；订阅页显示作品评论/账号作品两类订阅卡片与类型徽章；桌面/移动明暗主题截图与交互检查，移动端无横向溢出。凭证/安全接口用 curl 实测：匿名 `/api/auth/status` 200、受保护接口 401、错误密码 401、5 次失败锁定 429 + `Retry-After`、登录后 `/api/overview`、`/api/system/status` 200。
-- **自动化测试**：`python -m pytest -q` → `31 passed`（在原有 18 个基础上新增认证密码哈希/会话/锁定、缓存 single-flight、限流冷却状态持久化/冷却期保护、快手弹幕 protobuf 控制帧与分类解码、旧库 `subscriptions.kind` 迁移/监测事件去重/断点存取、抖音 reflow 直播链接识别）。
+- **本轮真实作品与大批量采集（08:17–08:50）**：抖音视频 `7718642300533259962`（12 秒完成，视频+封面 2/2 下载，评论 22 条：12 一级 + 10 回复，`completed`）；抖音图文 `7718782337811700211`（20 一级 + 44 回复 = 64 条，平台 total 含回复 79/80，其中 1 个根评论声明 1 条回复但平台实际返回 0 条；修复后仅标记一次 `partial`，`partial_reasons=["1 个根评论回复返回不足"]`、`incomplete_replies=1`，终态不遗留断点）；快手真实账号 `https://v.kuaishou.com/Jni2pYcb` 以 `max_works=15, work_concurrency=4` 完成 15/15（约 11 秒，0 失败）；快手图文作品 `5255982458694010725` 下载 9/9。
+- **本轮订阅调度实测**：accounts/work/live 三类订阅首次基线（账号 15 作品；作品 6 条一级评论；抖音直播 `262145228438` 检测开播 `live_started`）；模拟新增作品后检查产生 `work:` 事件并创建 `collect` 子任务 #9；模拟新增一级评论后产生 `comment:` 事件并保存 1 条；直播重复检查不重复产生事件；把 `last_checked_at` 改旧后调度器自动创建 `subscription_run`（`trigger=schedule`）任务；离线房间旧游标 `live=true` 检查产生 `live_stopped` 事件。
+- **本轮真实直播与弹幕**：抖音房间 `262145228438` 分别以 `SD1`（18 秒 4 段约 2.32MB，17 条弹幕）与 `FULL_HD1`（约 10 秒 2 段 7.64MB，16 条弹幕）录制成功，弹幕分类含 `chat/notice/stats`；快手在播房间 `3xzbrf7vijigxuk`（`STANDARD`，16 秒 3 段约 2.15MB，大小分段正常）录制不受游客弹幕 `result=2` 频控影响。
+- **本轮大体量/断点/稳定性压测**：合成 500 根评论 × 12 条回复 = 6,500 条，含回复并发 6、表情/贴纸/图片入队，1.59 秒完成且 DB 计数一致；模拟回复中断后恢复不重复拉取页、不跳过根评论页，根评论 15 × (1+30)=465 条完整入库；账号批量 500 作品（并发 6）1.56 秒完成、0 失败、无残留断点。压测暴露并修复了 4 个边界 bug：回复判定完成条件未停止循环导致重复计数、最大评论数截断时最后一页未保留重拉游标、回复游标检查点滞后一页、评论长任务缺少周期心跳；同时抑制 httpx/httpcore 签名 URL 的 INFO 日志噪声，补充前端评论“部分完成/失败”状态徽章与说明。
+- **自动化测试**：`python -m pytest -q` → `37 passed`（新增评论 total 含回复与 DB 唯一计数、回复短缺终态、回复上限截断、页截断调大上限续采、回复中途取消续采不漏根评论页、空评论等回归测试；`node --check streamkeeper/static/assets/app.js` 与 `python -m compileall -q streamkeeper` 通过）。
 
 完整实测过程、接口探测结论与偏差修正记录见 [docs/field-notes.md](docs/field-notes.md)。
 

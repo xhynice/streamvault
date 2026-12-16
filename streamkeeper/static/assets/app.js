@@ -938,6 +938,8 @@ function renderWorkDrawer(preserveScroll = true) {
   const oldScroll = preserveScroll && scrollEl ? scrollEl.scrollTop : 0;
   const pendingJobs = downloads.filter(j => j.status !== 'completed');
   const qualityList = (media.qualities || []).map(q => q.label || q.quality).filter(Boolean);
+  const commentStatusMap = { completed: ['已完成', 'green'], partial: ['部分完成', 'warn'], failed: ['采集失败', 'red'], collecting: ['采集中', 'blue'] };
+  const cst = commentStatusMap[w.comments_status] || null;
   const tab = state.workTab;
   let tabBody = '';
   if (tab === 'media') {
@@ -948,9 +950,11 @@ function renderWorkDrawer(preserveScroll = true) {
   } else if (tab === 'comments') {
     tabBody = `
       <div class="section-head" style="margin:0 0 10px">
-        <div><h2 style="font-size:13.5px">评论 <span class="badge blue" style="margin-left:4px">已采集 ${fmtNum(tree.total || 0)}</span></h2><div class="sub">已采集一级评论 ${fmtNum(tree.root_total ?? tree.items.length)} 条 · 当前展示 ${tree.items.length} 条</div></div>
+        <div><h2 style="font-size:13.5px">评论 <span class="badge blue" style="margin-left:4px">已采集 ${fmtNum(tree.total || 0)}</span>${cst ? ` <span class="badge ${cst[1]}" style="margin-left:4px">${cst[0]}</span>` : ''}</h2><div class="sub">已采集一级评论 ${fmtNum(tree.root_total ?? tree.items.length)} 条 · 当前展示 ${tree.items.length} 条</div></div>
         <button class="btn btn-sm btn-soft" data-action="work-recollect" data-platform="${esc(w.platform)}" data-work-id="${esc(w.work_id)}">${icon('refresh')}补充采集</button>
       </div>
+      ${w.comments_status === 'partial' ? `<div class="notice plain" style="margin-bottom:10px">${icon('info')}<div>本次评论为「部分完成」：可能是平台侧回复缺失、达到页数/数量上限或存在待续回复。可直接点「补充采集」继续续采，已采集内容不受影响。</div></div>` : ''}
+      ${w.comments_status === 'failed' ? `<div class="notice plain" style="margin-bottom:10px">${icon('alertTriangle')}<div>上次评论采集失败（可能是平台风控或接口变动），可稍后点击「补充采集」重试。</div></div>` : ''}
       ${tree.items.length ? `<div>${tree.items.map(c => commentHtml(c, w, true)).join('')}</div>
         ${tree.has_more ? `<div style="text-align:center;padding:14px 0"><button class="btn btn-sm btn-soft" data-action="comments-more" data-platform="${esc(w.platform)}" data-work-id="${esc(w.work_id)}">加载更多一级评论</button></div>` : ''}`
         : emptyState('comment', '还没有评论数据', '点击「补充采集」抓取一级评论、二级回复、表情与评论图片。', `<button class="btn btn-sm btn-soft" data-action="work-recollect" data-platform="${esc(w.platform)}" data-work-id="${esc(w.work_id)}">${icon('comment')}采集评论</button>`)}

@@ -306,12 +306,14 @@ class LiveManager:
                         await self._sleep_or_stop(stop_event, min(backoff, 8.0))
                         backoff = min(30.0, backoff * 1.4)
                         continue
+                    display_title = room.title or room.anchor_name or room_key
                     await self.db.update_live_session(
                         session_id, status="live", quality_actual=chosen.quality, stream_url=chosen.url,
-                        room_id=room.room_id or "", title=room.title or "", anchor_name=room.anchor_name or "", error="",
+                        room_id=room.room_id or "", title=room.title or session.get("title") or "",
+                        anchor_name=room.anchor_name or session.get("anchor_name") or "", error="",
                     )
                     seg_plan = f"分段 {segment_seconds}s" + (f" / 单片上限 {segment_max_mb:g}MB" if segment_max_bytes else " / 不限制单文件大小")
-                    await self._log(session_id, f"开始录制：{room.title[:30]} | 画质 {chosen.label}（{chosen.quality}/{chosen.media_type}）| {seg_plan}", task_id=task_id)
+                    await self._log(session_id, f"开始录制：{display_title[:30]} | 画质 {chosen.label}（{chosen.quality}/{chosen.media_type}）| {seg_plan}", task_id=task_id)
                     self._publish("live.recording", session_id=session_id, platform=platform, quality=chosen.quality,
                                   label=chosen.label, media_type=chosen.media_type, title=room.title,
                                   segment_seconds=segment_seconds, segment_max_mb=round(segment_max_bytes / 1048576, 2) if segment_max_bytes else 0)

@@ -111,6 +111,8 @@ curl -X POST http://127.0.0.1:8000/api/tasks/1/action \
 | POST | `/api/works/{platform}/{work_id}/collect-comments` | 补充采集评论，body `{"options": {...}}`，创建 `collect_comments` 任务 |
 | GET | `/api/works/{platform}/{work_id}/export?format=json\|csv` | 下载作品元数据 JSON（含完整评论树）或评论 CSV |
 
+评论采集任务结果字段：`count`（SQLite 实际唯一评论数，含一级+二级）、`roots`（已处理一级评论数）、`total`（平台声明总数，抖音通常含二级回复）、`status`（`completed / partial / failed`）、`partial_reasons`（中文原因数组）、`incomplete_replies`（平台声明回复数多于实际返回的根评论数）、`truncated`（是否达到一级数量/页数或单根回复上限）。作品详情中的 `work.comments_status` 同步为 `collecting / completed / partial / failed`；`partial` 可能保留断点供下一次「补充采集」续采，纯平台侧回复短缺为终态不再重复挂起。
+
 ## 下载
 
 | 方法 | 路径 | 说明 |

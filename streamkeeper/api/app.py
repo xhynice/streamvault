@@ -892,5 +892,8 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         handlers=handlers, force=True,
     )
+    # 第三方 HTTP 客户端默认 INFO 会打印每次请求的完整签名 URL，长直播/大批量场景会迅速放大日志，统一降到 WARNING
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     logging.getLogger(__name__).info("日志输出：%s", log_path)
     uvicorn.run("streamkeeper.api.app:app", host=cfg.host, port=cfg.port, reload=False, log_level=cfg.log_level.lower())

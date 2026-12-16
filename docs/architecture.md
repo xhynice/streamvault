@@ -166,7 +166,7 @@
 
 - 任务状态：`pending → running → completed / failed / cancelled / paused`。
 - `TaskEngine` 循环 claim 可运行任务（优先级 + 计划时间），心跳更新；`live_record` 不占普通工作槽位；失败按指数退避重调度，最多 `max_attempts`。
-- 大批量采集：`collect_comments` 支持 `reply_concurrency` 并发处理待回复根评论、逐页持久化 `pending/reply_progress/seen/cursor` 断点到 `collect_checkpoints`；中断或部分失败时保留待处理根评论，下次检查从断点续采；`collect` 账号批量支持 `work_concurrency` 并发与已完成作品断点跳过，所有下载最后统一等待并汇总。
+- 大批量采集：`collect_comments` 支持 `reply_concurrency` 并发处理待回复根评论、逐页持久化 `pending/reply_progress/seen/cursor/roots_exhausted` 断点到 `collect_checkpoints`。进入耗时的二级回复处理前就先落盘下一页游标与本页已见根评论，取消/失败续采不会跳过根评论页；回复游标在每页处理后先推进再落盘，断点恢复不重复拉取旧页；`max_comments` 截断当前页时保留本页游标，调大上限续采可找回本页剩余根评论。平台 `total` 在抖音包含二级回复，不用于一级分页完成判定；完成状态以根评论分页走完为准，入库数以 SQLite 唯一计数为准，结果返回 `partial_reasons / incomplete_replies / truncated`。平台声明回复数多于实际返回且接口明确结束时记为 `partial` 终态并清理断点，不在同轮/下次无限重试；用户配置单根回复上限记为截断非可续状态。回复循环显式以 `finished` 结束，避免接口重复返回同一页导致 `got` 虚高；评论/回复采集每 5 秒刷新任务心跳，长任务不被看门狗误回收。`collect` 账号批量支持 `work_concurrency` 并发与已完成作品断点跳过，所有下载最后统一等待并汇总。
 - 动作接口：`pause / resume / cancel / retry`；任务暂停/取消会联动下载任务（`cancel_task_jobs`），恢复会重新入队。
 - 事件总线 `EventBus` 将进度、日志、完成、直播重连、规则更新、风控事件推给 SSE 订阅者，同时保留近期事件历史。
 - 监测订阅：`subscription_run` 按订阅 kind 分派到 `_check_user / _check_work / _check_live`；live 检测离线→在播转换时自动创建 `live_record` 子任务（`parent_id=检查任务`），重复轮询复用进行中任务；work 按已见评论 ID 游标检测新增一级评论并抓取二级回复，事件写入 `monitor_events`。

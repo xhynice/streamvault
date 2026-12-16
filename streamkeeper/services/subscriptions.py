@@ -450,7 +450,10 @@ class SubscriptionService:
                     f"订阅开播录制 · {room.anchor_name or sub.get('account_name') or room_key} · {room.title[:24]}",
                     platform=platform, payload=live_payload, priority=8, parent_id=task_id, max_attempts=1,
                 )
-                await self._log(task_id, f"直播间仍在播且无进行中的录制任务，补建录制任务 #{created_task}")
+                if was_live is True:
+                    await self._log(task_id, f"直播间仍在播且无进行中的录制任务，补建录制任务 #{created_task}")
+                else:
+                    await self._log(task_id, f"已创建直播录制任务 #{created_task}")
             if was_live is not True:
                 new_count = 1
                 event_key = f"live_started:{rid}:{now}"
