@@ -201,6 +201,8 @@ svg:not([class]) { width: 16px; height: 16px; flex: none; vertical-align: -3px; 
 .nav-item:hover { background: var(--bg-hover); color: var(--text); }
 .nav-item.active { background: var(--primary-weak); color: var(--primary); font-weight: 600; }
 .nav-item.active svg { opacity: 1; }
+/* 中文墨迹偏向字面上半部，将导航标签下移 1px 与 16px 线性图标视觉居中 */
+.nav-item > span:not(.nav-badge) { position: relative; top: 1px; }
 .nav-item .nav-badge {
   margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px;
   background: var(--primary); color: var(--on-primary); font-size: 10px; font-weight: 650;
@@ -275,9 +277,9 @@ svg:not([class]) { width: 16px; height: 16px; flex: none; vertical-align: -3px; 
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--bg-elev); color: var(--text); font-size: 12.5px; font-weight: 500; white-space: nowrap;
-  transition: all .14s var(--ease); user-select: none; line-height: 1;
+  transition: all .14s var(--ease); user-select: none; line-height: normal; text-align: center;
 }
-.btn svg { width: 14px; height: 14px; flex: none; }
+.btn svg { width: 14px; height: 14px; flex: none; display: block; }
 .btn:hover { border-color: var(--border-strong); background: var(--bg-hover); text-decoration: none; }
 .btn:active { transform: translateY(.5px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
@@ -289,10 +291,14 @@ svg:not([class]) { width: 16px; height: 16px; flex: none; vertical-align: -3px; 
 .btn-danger:hover { background: var(--danger); color: #fff; border-color: transparent; }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }
 .btn-ghost:hover { background: var(--bg-hover); color: var(--text); border-color: transparent; }
-.btn-sm { height: 27px; padding: 0 8px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
+.btn-sm { height: 27px; padding: 0 8px 1px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
+/* 仅图标按钮：保持正方形并让图标几何居中，不套用文字的 1px 视觉补偿 */
+.btn-icon, .btn-sm.btn-icon { width: 27px; padding: 0; justify-content: center; }
+.btn-icon.btn-lg { width: 38px; height: 38px; }
 .btn-sm svg { width: 13px; height: 13px; }
 .btn-lg { height: 38px; padding: 0 16px; font-size: 13px; border-radius: 10px; }
-.btn-block { width: 100%; }
+.btn-block { width: 100%; justify-content: center; text-align: center; }
+.sidebar-logout { margin-top: 8px; color: var(--text-3); }
 .btn .spinner { width: 13px; height: 13px; border-width: 2px; }
 
 .spinner {
@@ -710,6 +716,7 @@ svg:not([class]) { width: 16px; height: 16px; flex: none; vertical-align: -3px; 
 .segment-row .seg-time { color: var(--text-3); font-size: 10.2px; flex: none; }
 .segment-row .dl-size { font-size: 10.2px; }
 .segment-row .btn { height: 24px; padding: 0 7px; font-size: 10.8px; border-radius: 6px; }
+.segment-row .btn.btn-icon { width: 24px; padding: 0; }
 
 .danmaku-card { display: flex; flex-direction: column; max-height: 580px; overflow: hidden; }
 .danmaku-head { padding: 10px 12px 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
@@ -894,7 +901,9 @@ svg:not([class]) { width: 16px; height: 16px; flex: none; vertical-align: -3px; 
 .hint-line { font-size: 10.2px; color: var(--text-3); margin-top: 1px; }
 .mono-val { font-family: var(--mono); font-size: 10.4px; word-break: break-all; }
 .settings-actions { display: flex; gap: 6px; margin-top: auto; padding-top: 10px; }
-.settings-actions .btn { height: 27px; font-size: 11.2px; }
+.settings-actions .btn { flex: 1 1 0; min-width: 0; height: 27px; font-size: 11.2px; justify-content: center; text-align: center; padding-inline: 6px; }
+/* 访问安全两枚按钮的图标按墨迹范围向下补偿 0.5px，使图标与文字中心对齐 */
+.settings-auth-actions .btn svg { margin-top: 1px; }
 .segmented { display: inline-flex; background: var(--bg-soft); border-radius: 7px; padding: 2px; gap: 1px; flex: none; }
 .segmented button { border: 0; background: transparent; height: 24px; padding: 0 9px; border-radius: 5px; font-size: 11px; color: var(--text-2); font-weight: 500; }
 .segmented button.active { background: var(--bg-elev); color: var(--text); box-shadow: var(--shadow-xs); font-weight: 600; }

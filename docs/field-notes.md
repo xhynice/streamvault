@@ -234,3 +234,11 @@
   - 交互走查（桌面浅色/暗色 + 移动浅色/暗色，共 4 套 × 22 个场景 = 88 项）：登录门错误密码提示、总览快捷采集、作品抽屉三标签与二级回复展开（保留“部分完成”徽章）、新建采集弹窗、任务列表与任务抽屉、直播推荐/开录弹窗/会话详情/弹幕分类、新建订阅弹窗、规则编辑器、Cookie 导入弹窗、云存储、设置与修改密码弹窗、移动端“全部功能”底部面板，全部通过且无横向溢出、无 JS 错误。
   - 功能回归：快捷采集回车预填；作品类型/平台筛选 7 条后清空恢复 18 条；无结果空状态正常；设置页切换暗夜/浅色即时更新“当前配色”、`data-theme` 与 `theme-color`；任务失败筛选空状态正常；错误密码 401 文案“访问密码不正确”。
 - **交付更新**：重新生成 `docs/screenshots/` 桌面/移动、浅色/暗夜全套截图（新增 live-light / tasks-light / rules-light / settings-light / storage-light / identity-light / mobile-settings / login-light / login-dark 等），README 界面章节同步更新；`node --check streamkeeper/static/assets/app.js`、`python -m compileall -q streamkeeper`、`python -m pytest -q`（40 passed）通过。
+
+
+## 13. 按钮图标与文字居中对齐专项修复（2026-12-16 下午）
+
+- **问题定位**：设置页「修改访问密码」「退出登录」以及侧栏「退出登录」等按钮虽满足 flex 水平居中，但 `.btn` 设置了 `line-height: 1`，中文字形墨迹中心比按钮几何中心高约 1.6–2.4px；图标为独立 SVG 盒且垂直居中，导致图标与文字上下错位（设置页按钮实测文字比图标高 2.76px，侧栏退出登录高 1.75px），在 27px 紧凑按钮上肉眼可见。
+- **全局样式修复**：`.btn` 改为 `line-height: normal; text-align: center`，图标 `display: block`；`.btn-sm` 增加 1px 下内边距做 0.5px 光学补偿；新增 `.btn-icon` 仅图标按钮保持正方形且不受文字补偿影响；`.btn-block` 显式 `justify-content: center; text-align: center`。设置页两组操作按钮、侧栏退出登录清理内联 `style`（`flex:1` / `justify-content:center`），改为 `.settings-actions .btn { flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; padding-inline: 6px }` 与 `.sidebar-logout` 类；直播分段仅图标下载按钮固定 24×24 并几何居中。
+- **像素级复验**：DSF=4 截图测量 27px 按钮文字与图标墨迹中心相对按钮中心偏差由 -2.76～+0.5px 收敛到 -0.62～+0.75px，二者差值 ≤1.25px；64px/40px 登录按钮、32px 侧栏/顶栏主按钮偏差 ≤0.75px。导航项（侧栏 16px 图标与 12.5px 文字）、状态胶囊、任务行内按钮与移动端底部导航（图标与文字横向中心均为 0px 偏差）同步复核通过。
+- **回归审计**：新增 `scripts/ui_alignment_audit.py`，在 1440 / 1024 / 820 / 390 / 360 五档宽度登录后遍历 9 个路由，并实际打开修改密码弹窗、作品抽屉三个标签、任务抽屉、直播详情（先切到「全部」会话）与移动端全部功能面板；校验居中对齐控件水平中心、横向图标+文字垂直偏差、纵向堆叠入口横向中心，同时检查横向溢出与 pageerror：全部 `issues=0 / overflow=[] / pageerrors=[]`，`RESULT PASS`。`node --check streamkeeper/static/assets/app.js`、`python3 -m compileall -q streamkeeper`、`python3 -m pytest -q`（40 passed）通过；已更新 settings-light、tasks-light、mobile-settings、login-light/dark、mobile-login-light/dark 截图。

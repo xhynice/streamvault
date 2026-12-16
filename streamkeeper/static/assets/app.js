@@ -459,7 +459,7 @@ function renderShell() {
           <span class="dot" id="side-conn-dot"></span>
           <div><strong id="side-conn-text">正在连接实时事件…</strong><small>流藏 StreamVault v1.0 · 密码保护</small></div>
         </div>
-        ${state.auth && state.auth.enabled ? `<button class="btn btn-sm btn-ghost btn-block" data-action="logout" style="margin-top:8px;justify-content:center;color:var(--text-3)">${icon('logout')}退出登录</button>` : ''}
+        ${state.auth && state.auth.enabled ? `<button class="btn btn-sm btn-ghost btn-block sidebar-logout" data-action="logout">${icon('logout')}退出登录</button>` : ''}
       </div>
     </aside>
     <div class="main">
@@ -1042,10 +1042,10 @@ function downloadJobRowHtml(j) {
       ${running ? `<div class="progress" style="margin-top:5px"><i style="width:${pct}%"></i></div>` : ''}
     </div>
     <div style="display:flex;gap:4px;flex:none">
-      ${j.status === 'downloading' ? `<button class="btn btn-sm btn-ghost" data-action="download-action" data-id="${j.id}" data-act="pause" title="暂停">${icon('pause')}</button>` : ''}
-      ${j.status === 'paused' ? `<button class="btn btn-sm btn-soft" data-action="download-action" data-id="${j.id}" data-act="resume" title="继续">${icon('play')}</button>` : ''}
-      ${j.status === 'failed' ? `<button class="btn btn-sm btn-soft" data-action="download-action" data-id="${j.id}" data-act="retry" title="重试">${icon('refresh')}</button>` : ''}
-      ${j.status === 'pending' || j.status === 'paused' || j.status === 'failed' ? `<button class="btn btn-sm btn-ghost" data-action="download-action" data-id="${j.id}" data-act="cancel" title="取消">${icon('x')}</button>` : ''}
+      ${j.status === 'downloading' ? `<button class="btn btn-sm btn-ghost btn-icon" data-action="download-action" data-id="${j.id}" data-act="pause" title="暂停">${icon('pause')}</button>` : ''}
+      ${j.status === 'paused' ? `<button class="btn btn-sm btn-soft btn-icon" data-action="download-action" data-id="${j.id}" data-act="resume" title="继续">${icon('play')}</button>` : ''}
+      ${j.status === 'failed' ? `<button class="btn btn-sm btn-soft btn-icon" data-action="download-action" data-id="${j.id}" data-act="retry" title="重试">${icon('refresh')}</button>` : ''}
+      ${j.status === 'pending' || j.status === 'paused' || j.status === 'failed' ? `<button class="btn btn-sm btn-ghost btn-icon" data-action="download-action" data-id="${j.id}" data-act="cancel" title="取消">${icon('x')}</button>` : ''}
     </div>
   </div>`;
 }
@@ -1394,7 +1394,7 @@ function segmentsHtml() {
     <span class="seg-time">${fmtShort(g.started_at)}</span>
     <span class="dl-size">${fmtBytes(g.size_bytes)}</span>
     <button class="btn btn-sm btn-soft" data-action="live-preview" data-seg="${g.id}">${icon('play')}预览</button>
-    <a class="btn btn-sm btn-ghost" href="/api/live/segments/${g.id}/file?download=true" title="下载片段">${icon('download')}</a>
+    <a class="btn btn-sm btn-ghost btn-icon" href="/api/live/segments/${g.id}/file?download=true" title="下载片段">${icon('download')}</a>
   </div>`).join('')}</div>`;
 }
 function liveDetailHtml() {
@@ -2096,7 +2096,7 @@ function settingsHtml() {
         ${row('存储方式', 'PBKDF2-HMAC-SHA256 加盐哈希')}
       </div>
       ${auth.password_is_default ? `<div class="notice warn compact" style="margin-top:6px">${icon('alertTriangle')}<div>当前仍在使用默认访问密码，建议立即修改。</div></div>` : ''}
-      <div class="settings-actions"><button class="btn btn-sm btn-soft" style="flex:1" data-action="change-password">${icon('key')}修改访问密码</button>${auth.enabled !== false ? `<button class="btn btn-sm" style="flex:1" data-action="logout">${icon('logout')}退出登录</button>` : ''}</div>
+      <div class="settings-actions settings-auth-actions"><button class="btn btn-sm btn-soft" data-action="change-password">${icon('key')}修改访问密码</button>${auth.enabled !== false ? `<button class="btn btn-sm" data-action="logout">${icon('logout')}退出登录</button>` : ''}</div>
     </div>
     <div class="settings-card card span-2">
       <h3>${icon('sliders')}运行参数</h3>
@@ -2121,7 +2121,7 @@ function settingsHtml() {
         ${row('Hugging Face Bucket', hf.writable ? `<span class="badge green">已连接</span>` : `<span class="badge outline">未配置</span>`)}
         ${row('订阅规则同步', s.rules_sync_url ? `<span class="mono-val">${esc(s.rules_sync_url)}</span>` : '未配置 STREAMKEEPER_RULES_SYNC_URL')}
       </div>
-      <div class="settings-actions"><button class="btn btn-sm btn-soft" style="flex:1" data-action="route-storage">${icon('cloud')}云存储</button><button class="btn btn-sm" style="flex:1" data-action="settings-refresh">${icon('refresh')}刷新</button></div>
+      <div class="settings-actions"><button class="btn btn-sm btn-soft" data-action="route-storage">${icon('cloud')}云存储</button><button class="btn btn-sm" data-action="settings-refresh">${icon('refresh')}刷新</button></div>
     </div>
   </div>
   <div class="card settings-about">
